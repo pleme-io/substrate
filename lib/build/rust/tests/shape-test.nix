@@ -165,7 +165,7 @@ let
 
     (testHelpers.mkTest "cargo-ci-forwards-its-runner-to-cargo-test"
       (lib.hasInfix
-        "uses: ./.github/workflows/nix-devshell-cargo-test.yml\n    with:\n      devshell: \${{ inputs.devshell }}\n      test-args: \${{ inputs.test-args }}\n      fmt-check: \${{ inputs.fmt-check }}\n      devshell-args: \${{ inputs.devshell-args }}\n      token-source: \${{ inputs.token-source }}\n      runner: \${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}\n"
+        "uses: ./.github/workflows/nix-devshell-cargo-test.yml\n    with:\n      devshell: \${{ inputs.devshell }}\n      manifest-path: \${{ inputs.manifest-path }}\n      test-args: \${{ inputs.test-args }}\n      fmt-check: \${{ inputs.fmt-check }}\n      devshell-args: \${{ inputs.devshell-args }}\n      token-source: \${{ inputs.token-source }}\n      runner: \${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}\n"
         cargoCi)
       "the cargo-test job takes `test-runner` when set, else the caller's `runner:`")
 
