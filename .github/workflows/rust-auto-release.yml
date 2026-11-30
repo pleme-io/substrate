@@ -434,6 +434,11 @@ jobs:
           git config --global url."https://x-access-token:${GIT_AUTH_TOKEN}@github.com/".insteadOf "https://github.com/"
           git config --unset-all http.https://github.com/.extraheader || true
 
+      - name: Cargo paths stay inside the repository
+        uses: pleme-io/actions/cargo-path-escape@main
+        with:
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
       # Resolve WHICH shell the tests run in, and at what TIER.
       #
       # Measured 2026-08-06 across all 52 consumers of this workflow: only 17
