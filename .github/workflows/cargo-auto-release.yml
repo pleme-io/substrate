@@ -180,6 +180,9 @@ jobs:
       - uses: pleme-io/actions/detect-repo-type@main
         with:
           expect: rust-single-crate
+      - uses: pleme-io/actions/cargo-path-escape@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
   bump:
     needs: [resolve-runner, precondition]
