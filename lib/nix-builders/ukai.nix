@@ -20,7 +20,7 @@ let
       } // lib.optionalAttrs (platform == "nixos") {
         UKAI_IP = "${pkgs.iproute2}/bin/ip";
         UKAI_SYSTEMCTL = "${config.systemd.package}/bin/systemctl";
-        UKAI_GETENT = "${lib.getBin pkgs.glibc}/bin/getent";
+        UKAI_GETENT = "${pkgs.getent}/bin/getent";
         UKAI_TABLE = toString cfg.policyRouting.table;
         UKAI_PRIORITY = toString cfg.policyRouting.priority;
       };
@@ -31,7 +31,10 @@ let
           use("ukai", [:main])
           main
         '';
-        extraPath = [ cfg.tailscalePackage ] ++ lib.optionals (platform == "nixos") [ pkgs.iproute2 ];
+        extraPath = [ cfg.tailscalePackage ] ++ lib.optionals (platform == "nixos") [
+          pkgs.iproute2
+          pkgs.getent
+        ];
         env = environment;
       };
       service =
