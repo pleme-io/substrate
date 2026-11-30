@@ -139,7 +139,7 @@
 (defworkflow cargo-ci
   :file      "cargo-ci.yml"
   :pattern   rust-workspace
-  :inputs    (runner test-runner flake-args devshell test-args build-targets fmt-check devshell-args token-source cargo-test closure-artifact flake-check-shards)
+  :inputs    (runner test-runner flake-args devshell test-args build-targets fmt-check devshell-args token-source cargo-test closure-artifact flake-check-shards flake-check-plan flake-check-heavy-weight)
   :outputs   ()
   :secrets   ()
   :consumers 24)
@@ -542,7 +542,7 @@
 (defworkflow helm-publish
   :file      "helm-publish.yml"
   :pattern   helm-chart
-  :inputs    (chartPath registry version libChartDir libChartName runner token-source)
+  :inputs    (chartPath registry version libChartDir libChartName charts runner token-source)
   :outputs   ()
   :secrets   (BOT_PAT)
   :consumers 0)
