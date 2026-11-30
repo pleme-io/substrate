@@ -22,7 +22,7 @@
 (defworkflow cargo-auto-release
   :file      "cargo-auto-release.yml"
   :pattern   rust-workspace
-  :inputs    (use-bot-pat bump-type crate-path source-paths add-paths no-verify regenerate-cargo-nix runner token-source)
+  :inputs    (use-bot-pat bump-type semver-check crate-path source-paths add-paths no-verify regenerate-cargo-nix runner token-source)
   :outputs   ()
   :secrets   (CRATES_API_TOKEN BOT_PAT)
   :consumers 362)

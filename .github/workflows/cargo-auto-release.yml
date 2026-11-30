@@ -39,6 +39,14 @@ on:
         type: string
         required: false
         default: patch
+      semver-check:
+        description: >-
+          Run pleme-io/actions/semver-check at bump-type before the bump, so a
+          public API change that needs a bigger bump than bump-type fails the
+          release instead of shipping. Off by default; no caller changes.
+        type: boolean
+        required: false
+        default: false
       crate-path:
         description: >-
           Directory containing the crate's Cargo.toml, relative to the repo
@@ -207,6 +215,14 @@ jobs:
         with:
           bot-pat: ${{ steps.token.outputs.pat }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: inputs.semver-check
+        uses: pleme-io/actions/semver-check@main
+        with:
+          release-type: ${{ inputs.bump-type }}
+          working-directory: ${{ inputs.crate-path }}
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
 
       - id: bump
         uses: pleme-io/actions/cargo-bump@main
