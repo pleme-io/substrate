@@ -139,7 +139,7 @@
 (defworkflow cargo-ci
   :file      "cargo-ci.yml"
   :pattern   rust-workspace
-  :inputs    (runner test-runner flake-args devshell test-args build-targets fmt-check devshell-args token-source cargo-test closure-artifact flake-check-shards flake-check-plan flake-check-heavy-weight)
+  :inputs    (runner test-runner flake-args devshell manifest-path test-args build-targets fmt-check devshell-args token-source cargo-test closure-artifact flake-check-shards flake-check-plan flake-check-heavy-weight)
   :outputs   ()
   :secrets   ()
   :consumers 24)

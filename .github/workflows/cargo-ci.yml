@@ -120,6 +120,13 @@ on:
         required: false
         type: string
         default: "default"
+      manifest-path:
+        description: >-
+          Cargo.toml the cargo-test job's fmt and test act on, for a repo whose
+          crate is not at the root. Empty uses the repo root, as before.
+        required: false
+        type: string
+        default: ""
       test-args:
         description: >-
           Args appended to `cargo test`. The default includes
@@ -408,6 +415,7 @@ jobs:
     uses: ./.github/workflows/nix-devshell-cargo-test.yml
     with:
       devshell: ${{ inputs.devshell }}
+      manifest-path: ${{ inputs.manifest-path }}
       test-args: ${{ inputs.test-args }}
       fmt-check: ${{ inputs.fmt-check }}
       devshell-args: ${{ inputs.devshell-args }}
