@@ -184,10 +184,14 @@ let
       "flake-check downloads `closure-artifact` and copies it into the store before `nix flake check`, so the closure another job built is a store hit")
 
     (testHelpers.mkTest "cargo-ci-closure-import-is-off-when-the-input-is-empty"
-      (builtins.length (lib.filter (l: l == "        if: inputs.closure-artifact != ''")
-        (lib.splitString "\n" cargoCi)) == 3
-        && builtins.length (lib.filter (l: l == "        continue-on-error: true")
-          (lib.splitString "\n" cargoCi)) == 2)
+      (let
+        steps = builtins.tail (lib.splitString "\n      - " cargoCi);
+        touches = s: lib.hasInfix "inputs.closure-artifact }}" s || lib.hasInfix "$RUNNER_TEMP/closure" s;
+        imports = lib.filter touches steps;
+      in
+        builtins.length imports == 5
+        && lib.all (s: lib.hasInfix "inputs.closure-artifact != ''" s) imports
+        && builtins.length (lib.filter (s: lib.hasInfix "continue-on-error: true" s) imports) == 4)
       "every import step is gated on a non-empty `closure-artifact`, and a missing artifact or a refused import falls through to the build it replaced")
 
     (testHelpers.mkTest "devshell-cargo-steps-own-their-cargo-home"
