@@ -403,6 +403,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.source-policy'
       - name: checks.rust-sibling-path-dep (lib/build/rust — a ../sibling path dep is refused per crate)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-sibling-path-dep'
+      - name: checks.rust-library-virtual-workspace (lib/build/rust — rustLibrary builds a virtual-workspace member by name)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-library-virtual-workspace'
 
       - name: checks.duckdb (lib — duckdb helper suite)
         run: nix build --no-link -L '.#checks.x86_64-linux.duckdb'

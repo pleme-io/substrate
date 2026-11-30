@@ -117,7 +117,11 @@ in {
     } // crateOverrides;
   });
 
-  libraryBuild = project.rootCrate.build;
+  libraryCrate =
+    if project ? rootCrate then project.rootCrate
+    else if (project.workspaceMembers or { }) ? ${name} then project.workspaceMembers.${name}
+    else throw "rustLibrary: `${name}` is neither the root crate nor a member of this virtual workspace (members: ${builtins.concatStringsSep ", " (builtins.attrNames (project.workspaceMembers or { }))})";
+  libraryBuild = libraryCrate.build;
 
   # ── The verification surface ──────────────────────────────────────────
   # `libraryBuild` comes from a crate2nix-generated Cargo.nix, whose
