@@ -55,6 +55,7 @@ jobs:
         uses: pleme-io/actions/spec-watch@main
         with:
           upstream-url: ${{ inputs.upstream-spec-url }}
+          spec-file: .ci/openapi.yaml
 
       - if: steps.spec.outputs.changed == 'true'
         shell: bash
