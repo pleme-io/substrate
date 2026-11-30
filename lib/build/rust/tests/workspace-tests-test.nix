@@ -237,6 +237,12 @@ let
         && lib.hasInfix "openssl" (shell.LD_LIBRARY_PATH or ""))
       "the test-runtime lib set is on by default: a test binary cargo builds in the shell must run there (sui run 45892858314)")
 
+    (testHelpers.mkTest "a-shell-with-a-loader-path-carries-its-own-git"
+      (let shell = (outputsFor { }).devShells.default; in
+        (shell.LD_LIBRARY_PATH or "") != ""
+        && lib.any (lib.hasPrefix "git-") (shellNames { }))
+      "cargo fetches git dependencies with the git on PATH, which loads libcurl, libssl and libzstd through LD_LIBRARY_PATH; a runner's git built against an older glibc then dies on the shell's libs (formigueiro run 46519752834: GLIBC_ABI_DT_X86_64_PLT not found), so the shell must carry a git from its own package set")
+
     # ── Loud over silent ───────────────────────────────────────────────
     (testHelpers.mkTest "rejects-no-run"
       (throws (wt.normalize "demo" { runs = [ { args = [ "--no-run" ]; } ]; }))

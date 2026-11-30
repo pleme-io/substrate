@@ -175,7 +175,8 @@ in rec {
       }
     else
       pkgs.mkShell ({
-        buildInputs = tools ++ buildInputs ++ extraPackages ++ darwinInputs;
+        buildInputs = tools ++ buildInputs ++ extraPackages ++ darwinInputs
+          ++ lib.optionals (buildInputs != [ ]) [ pkgs.git ];
         inherit nativeBuildInputs;
       }
       # ── The C libs must be findable at RUN time, not only at link time ──

@@ -828,6 +828,7 @@ EOF2
               self.packages.${system}.rustToolchain
               pkgs.pkg-config
               pkgs.protobuf
+              pkgs.git
             ];
             buildInputs = [ pkgs.openssl ] ++ testRuntimeLibs.libs;
             env.LD_LIBRARY_PATH = testRuntimeLibs.path;
