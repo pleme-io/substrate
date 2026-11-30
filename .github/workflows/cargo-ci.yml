@@ -194,6 +194,14 @@ on:
         type: number
         default: 1
 
+      flake-check-plan:
+        description: 'How flake-check-shards deals the checks. round-robin (default) deals them by name, as before. weighted deals them with pleme-io/actions/flake-check-plan: heaviest first, each to the lightest shard, a substrate workspace `cargo test` check counting flake-check-heavy-weight; it reads blue from closure-artifact when that holds it, else installs blue.'
+        type: string
+        default: 'round-robin'
+      flake-check-heavy-weight:
+        description: 'The weight of a heavy check under the weighted plan, where a light one weighs 1.'
+        type: number
+        default: 40
 jobs:
   # ── Runner resolution — the leg this workflow never had ────────────────
   #
@@ -229,7 +237,7 @@ jobs:
     needs: resolve-runner
     runs-on: ${{ needs.resolve-runner.outputs.runner }}
     outputs:
-      shards: ${{ steps.plan.outputs.shards }}
+      shards: ${{ steps.weighted.outputs.shards || steps.plan.outputs.shards }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -240,7 +248,28 @@ jobs:
       - uses: pleme-io/actions/nix-setup@main
         with:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+      - name: Download ${{ inputs.closure-artifact }}
+        if: inputs.flake-check-plan == 'weighted' && inputs.closure-artifact != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.closure-artifact }}
+          path: ${{ runner.temp }}/closure
+      - name: Put the blue in ${{ inputs.closure-artifact }} on PATH
+        if: inputs.flake-check-plan == 'weighted' && inputs.closure-artifact != ''
+        continue-on-error: true
+        run: |
+          nix copy --from "file://$RUNNER_TEMP/closure" --no-check-sigs "$(cat "$RUNNER_TEMP/closure/out-path")"
+          if [ -x "$(cat "$RUNNER_TEMP/closure/out-path")/bin/blue" ]; then echo "$(cat "$RUNNER_TEMP/closure/out-path")/bin" >> "$GITHUB_PATH"; fi
+      - id: weighted
+        if: inputs.flake-check-plan == 'weighted'
+        uses: pleme-io/actions/flake-check-plan@main
+        with:
+          shards: ${{ inputs.flake-check-shards }}
+          heavy-weight: ${{ inputs.flake-check-heavy-weight }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
       - id: plan
+        if: inputs.flake-check-plan != 'weighted'
         env:
           SHARDS: ${{ inputs.flake-check-shards }}
         run: |
