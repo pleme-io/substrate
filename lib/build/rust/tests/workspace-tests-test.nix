@@ -215,21 +215,27 @@ let
     # neither in the shell, openssl-sys fell through to ubuntu's /usr/include,
     # and auto-release was red for 100 consecutive runs with checks.tests green.
     (testHelpers.mkTest "declared-test-system-libs-reach-the-dev-shell"
-      (let names = shellNames { tests.cargo = declaringSystemLibs; }; in
+      (let names = shellNames { tests.cargo = declaringSystemLibs; devShellTestRuntimeLibs = false; }; in
         lib.any (lib.hasPrefix "pkg-config") names
         && lib.any (lib.hasPrefix "openssl") names)
       "a system library `tests.cargo` declares must be in the dev shell too — CI compiles those tests there")
 
     (testHelpers.mkTest "declared-test-system-libs-are-loadable-at-run-time"
-      (let shell = (outputsFor { tests.cargo = declaringSystemLibs; }).devShells.default; in
+      (let shell = (outputsFor { tests.cargo = declaringSystemLibs; devShellTestRuntimeLibs = false; }).devShells.default; in
         lib.hasInfix "openssl" (shell.LD_LIBRARY_PATH or ""))
       "linking is not loading: the test binary cargo builds in the shell must be able to open the library, which in `nix develop` needs the path (engenho: `libssl.so.3: cannot open shared object file`)")
 
     (testHelpers.mkTest "an-undeclaring-consumer-gets-no-system-libs"
-      (let names = shellNames { }; in
+      (let names = shellNames { devShellTestRuntimeLibs = false; }; in
         !(lib.any (lib.hasPrefix "openssl") names)
         && !(lib.any (lib.hasPrefix "pkg-config") names))
       "the negative control: the shell carries what was declared, so the test above cannot pass on a library that was there anyway")
+
+    (testHelpers.mkTest "default-shell-carries-the-test-runtime-libs"
+      (let shell = (outputsFor { }).devShells.default; in
+        lib.any (lib.hasPrefix "xz") (shellNames { })
+        && lib.hasInfix "openssl" (shell.LD_LIBRARY_PATH or ""))
+      "the test-runtime lib set is on by default: a test binary cargo builds in the shell must run there (sui run 45892858314)")
 
     # ── Loud over silent ───────────────────────────────────────────────
     (testHelpers.mkTest "rejects-no-run"

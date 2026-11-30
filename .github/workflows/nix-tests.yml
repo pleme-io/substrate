@@ -311,6 +311,8 @@ jobs:
       # log names every property's test as run.
       - name: checks.rust-workspace-tests (lib/build/rust — runner surface + opt-in pin)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-tests'
+      - name: checks.test-runtime-libs (lib/build/rust — a dev shell runs the test binaries it builds)
+        run: nix build --no-link -L '.#checks.x86_64-linux.test-runtime-libs'
 
       - name: checks.rust-workspace-tests-e2e (lib/build/rust — fixture tests run green)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-tests-e2e'

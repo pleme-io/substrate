@@ -209,6 +209,7 @@ in {
   # Defaults to `[]`, so no existing consumer changes.
   devShellPackages ? [],
   devShellHook ? "",
+  devShellTestRuntimeLibs ? true,
   # Build-mode switch. `auto` = lockfile-builder when Cargo.build-spec.json
   # exists, else crate2nix Cargo.nix. `lockfile` = force lockfile-builder
   # (errors if spec missing). `cargo-nix` = force the legacy crate2nix path.
@@ -785,7 +786,8 @@ in {
     # path: a cargo-built test binary must RUN in this shell, not only link
     # (sui's gate, run 45892858314). Operator-directed default, 2026-11-27.
     buildInputs = devShellSystemInputs.buildInputs
-      ++ (import ../rust/test-runtime-libs.nix { pkgs = hostPkgs; }).libs;
+      ++ hostPkgs.lib.optionals devShellTestRuntimeLibs
+        (import ../rust/test-runtime-libs.nix { pkgs = hostPkgs; }).libs;
     inherit (devShellSystemInputs) nativeBuildInputs;
   };
 
