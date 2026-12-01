@@ -120,6 +120,11 @@ let
       in closure.hostRoutedKeys { targetSection = legacyTarget; inherit universe; } == [ "m-1.0.0" ])
       "a schema<4 spec carries no `tree` field; the proc_macro flag must still route the crate to host")
 
+    (testHelpers.mkTest "a-proc-macro-workspace-member-is-built-on-the-host"
+      (closure.memberTree { "derive-0.1.0" = { proc_macro = true; }; "lib-0.1.0" = { }; } "derive-0.1.0" == "host"
+        && closure.memberTree { "derive-0.1.0" = { proc_macro = true; }; "lib-0.1.0" = { }; } "lib-0.1.0" == "target")
+      "a proc-macro member loads into rustc on the build machine; built for a static musl target it fails to link -lgcc_s (pleme-hotswap-derive checks.build)")
+
     # ── Degenerate inputs ─────────────────────────────────────────────
     (testHelpers.mkTest "a-null-host-section-stays-null"
       (closure.mergeHostSection { hostSection = null; inherit targetSection; } == null)

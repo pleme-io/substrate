@@ -1440,9 +1440,14 @@ let
       buildDepFor = d: builtBuild.${d.package_key};
     };
 
+    placed = key:
+      if hostTreeClosure.memberTree spec.crates key == "host"
+      then builtBuild.${key}
+      else built.${key};
+
     memberRecord = key: let c = spec.crates.${key}; in {
       name = c.name;
-      value = { packageId = c.name; build = built.${key}; debug = built.${key}; };
+      value = { packageId = c.name; build = placed key; debug = placed key; };
     };
 
     # Native build TOOLS gen's typed quirks name for this graph (protoc,
@@ -1464,12 +1469,12 @@ let
       };
   in {
     inherit runTests;
-    rootCrate = { packageId = spec.crates.${spec.root_crate}.name; build = built.${spec.root_crate}; debug = built.${spec.root_crate}; };
+    rootCrate = { packageId = spec.crates.${spec.root_crate}.name; build = placed spec.root_crate; debug = placed spec.root_crate; };
     workspaceMembers = builtins.listToAttrs (map memberRecord spec.workspace_members);
     crates = spec.crates;
     allWorkspaceMembers = pkgs.symlinkJoin {
       name = "all-workspace-members";
-      paths = map (k: built.${k}) spec.workspace_members;
+      paths = map placed spec.workspace_members;
     };
   };
 in {

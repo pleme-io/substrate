@@ -68,6 +68,9 @@ rec {
   # resolved in the host tree too. EMPTY is the invariant; a non-empty
   # result is exactly the `attribute '<key>' missing` this file exists to
   # prevent, named before it is thrown.
+  memberTree = universe: key:
+    if universe.${key}.proc_macro or false then "host" else "target";
+
   unresolved = { section, targetSection, universe ? { } }:
     let
       answers = if section == null then { } else section.crates;
