@@ -1065,6 +1065,27 @@ in runTests [
     (resolved == { remote = { type = "http"; url = "https://mcp.example.com/mcp"; }; })
     "an http server should resolve to { type = http; url } with no wrapper and no command, and a disabled one should be dropped")
 
+  (let
+    resolved = mcpHelpers.mkResolvedServers { } {
+      r = { enable = true; transport = "http"; url = "https://g/mcp"; headers = { }; headersHelper = "/bin/helper bearer /run/token"; };
+    };
+  in mkTest "mcp-resolve-http-carries-headers-helper"
+    (resolved == { r = { type = "http"; url = "https://g/mcp"; headersHelper = "/bin/helper bearer /run/token"; }; })
+    "an http server's headersHelper should reach the resolved entry, so its secret header comes from a file at connect time")
+
+  (let
+    fleet = mcpHelpers.mkMcpFleet { } {
+      scope = "org"; homeDir = "/home/op";
+      entries = [{ kind = "grafana-remote"; name = "ops"; enable = true;
+                   args = { url = "https://g/mcp"; headersHelper = "/bin/helper bearer /run/token"; }; }];
+    };
+    srv = fleet.servers."grafana-ops";
+  in mkTest "mcp-fleet-grafana-remote-is-claude-only-http-with-helper"
+    (srv.transport == "http" && srv.url == "https://g/mcp"
+      && srv.headersHelper == "/bin/helper bearer /run/token" && srv.agents == [ "claude" ]
+      && srv.envFiles == { } && fleet.homeFiles == { } && fleet.sopsSecrets == { })
+    "the grafana-remote kind should be one http server for claude only, its bearer from the helper, with no credential side-effects")
+
   (mkTest "mcp-resolve-http-without-url-throws"
     (!(builtins.tryEval (builtins.deepSeq
       (mcpHelpers.mkResolvedServers { } { r = { enable = true; transport = "http"; url = null; headers = { }; }; })

@@ -69,6 +69,18 @@ in rec {
         description = "Static HTTP headers for an http server. Never put a secret here: it lands in the Nix store.";
       };
 
+      headersHelper = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = ''
+          Command the agent runs at connect time; it prints the request headers
+          as one JSON object. This is how an http server gets a secret header:
+          the secret stays in a file the command reads, never in the store,
+          argv or the config. Claude Code reads it; other agents do not, so
+          restrict such a server with `agents`.
+        '';
+      };
+
       command = mkOption {
         type = types.str;
         default = "";
@@ -300,6 +312,7 @@ in rec {
         || throw "mcp server ${name}: transport = \"http\" needs `url`";
       { type = "http"; inherit (server) url; }
       // optionalAttrs (server.headers != {}) { inherit (server) headers; }
+      // optionalAttrs ((server.headersHelper or null) != null) { inherit (server) headersHelper; }
     else
       assert server.command != ""
         || throw "mcp server ${name}: transport = \"stdio\" needs `command`";
@@ -594,6 +607,15 @@ in rec {
       mkServer = { url ? "https://mcp.clickhouse.cloud/mcp" }: {
         transport = "http"; inherit url;
         description = "ClickHouse Cloud (remote MCP, read-only) — ${url}";
+      };
+      credEnvs = [ ];
+    };
+    grafana-remote = {
+      serverPrefix = "grafana";
+      mkServer = { url, headersHelper }: {
+        transport = "http"; inherit url headersHelper;
+        agents = [ "claude" ];
+        description = "Grafana (remote MCP, bearer from a file) — ${url}";
       };
       credEnvs = [ ];
     };
