@@ -45,6 +45,18 @@ on:
         description: 'Attribute path built per node; NODE is the node name.'
         type: string
         default: nixosConfigurations.NODE.config.system.build.toplevel
+      node-eval:
+        description: 'Run the node eval matrix: each node''s toplevel evaluated as its own job. The node build already evaluates first under the same stack limit (eval-first), so false only drops the separate early verdict and frees the eval runner for it.'
+        type: boolean
+        default: true
+      budget-seconds:
+        description: 'Wall-time budget of this call in seconds, measured from the start of its runner-policy job to the end of its last job (pleme-io ci-tiers rule: a releasing flow fits in 600 s). The budget job reports red past it. 0 runs no budget job.'
+        type: number
+        default: 0
+      budget-enforce:
+        description: 'A budget job past budget-seconds fails the run. false reports it red and leaves the run green.'
+        type: boolean
+        default: false
       lint:
         description: 'Run the lint job: kijun and the canonical-format check.'
         type: boolean
@@ -121,7 +133,11 @@ jobs:
   policy:
     name: runner policy
     runs-on: ${{ fromJSON(inputs.runner-labels) }}
+    outputs:
+      started: ${{ steps.clock.outputs.started }}
     steps:
+      - id: clock
+        run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: pleme-io/actions/runner-policy@main
         with:
@@ -237,7 +253,7 @@ jobs:
   node-eval:
     name: node eval ${{ matrix.node }}
     needs: plan
-    if: ${{ inputs.flake-update == 'off' && needs.plan.outputs.node-count != '0' && needs.plan.outputs.node-count != '' }}
+    if: ${{ inputs.node-eval && inputs.flake-update == 'off' && needs.plan.outputs.node-count != '0' && needs.plan.outputs.node-count != '' }}
     runs-on: ${{ fromJSON(inputs.eval-runner-labels != '' && inputs.eval-runner-labels || inputs.runner-labels) }}
     strategy:
       fail-fast: false
@@ -290,6 +306,20 @@ jobs:
           paths: ${{ steps.build.outputs.out-path }}
           cache-url: ${{ inputs.cache-url }}
           signing-key: ${{ secrets.SUI_SIGNING_KEY }}
+
+  budget:
+    name: wall time within ${{ inputs.budget-seconds }} s
+    needs: [policy, plan, lint, eval-checks, advisory-checks, node-eval, nodes]
+    if: ${{ always() && inputs.budget-seconds > 0 && inputs.flake-update == 'off' && needs.policy.outputs.started != '' }}
+    runs-on: ${{ fromJSON(inputs.runner-labels) }}
+    continue-on-error: ${{ !inputs.budget-enforce }}
+    steps:
+      - env:
+          STARTED: ${{ needs.policy.outputs.started }}
+          BUDGET: ${{ inputs.budget-seconds }}
+        run: |
+          elapsed=$(( $(date +%s) - STARTED )); echo "::notice::wall ${elapsed} s of ${BUDGET} s"
+          [ "$elapsed" -le "$BUDGET" ] || { echo "::error::wall ${elapsed} s is over the ${BUDGET} s budget"; exit 1; }
 
   flake-update:
     name: flake update (${{ inputs.flake-update }})
