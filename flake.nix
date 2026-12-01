@@ -250,6 +250,7 @@ EOF2
           # BLUE BUILDERS — the bidama builder family evaluates over a stub
           # toolchain and refuses what it cannot work without.
           blue-builders = import ./lib/tests/blue-builders-test.nix { inherit pkgs; };
+          blue-project = import ./lib/tests/blue-project-test.nix { inherit pkgs; };
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
 
           # FORMATTERS — the registry's refusals plus one round trip per
