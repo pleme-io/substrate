@@ -16,7 +16,10 @@ let
         UKAI_EXTRA_HOSTS = lib.concatStringsSep "," cfg.extraHosts;
         UKAI_TAILSCALE = tailscaleExe;
         UKAI_DRY_RUN = if cfg.dryRun then "1" else "0";
+        UKAI_CARRY = if cfg.carry then "1" else "0";
         UKAI_STATE = "${cfg.stateDir}/state.json";
+      } // lib.optionalAttrs (platform == "darwin" && cfg.carry) {
+        TS_BIND_TO_INTERFACE_BY_ROUTE = "1";
       } // lib.optionalAttrs (platform == "nixos") {
         UKAI_IP = "${pkgs.iproute2}/bin/ip";
         UKAI_SYSTEMCTL = "${config.systemd.package}/bin/systemctl";
@@ -86,6 +89,11 @@ let
           type = lib.types.ints.between 5 3600;
           default = 30;
           description = "Seconds between reconciles.";
+        };
+        carry = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Under a full tunnel that blocks egress through the physical gateway, carry the overlay through the corporate tunnel instead of refusing: take back every overlay host routed through the gateway so control and DERP follow the tunnel, and remember the site so no bypass is retried there. On darwin tailscaled must bind by route (TS_BIND_TO_INTERFACE_BY_ROUTE=1), and ukai's own netcheck is run the same way so it reads the carried path.";
         };
         dryRun = lib.mkOption {
           type = lib.types.bool;
