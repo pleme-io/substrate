@@ -1,0 +1,35 @@
+# Adopt: jobs: { bidama: { uses: pleme-io/substrate/.github/workflows/blue-bidama.yml@main, secrets: inherit } }
+# The CI of one bidama repository (repo-forge archetype bidama-repo): resolve the runner the
+# caller's visibility allows, then build checks.<system>.project through nix-fleet.
+name: blue-bidama
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'An explicit runner label; empty lets runner-resolve place the job.'
+        type: string
+        default: ''
+      eval-checks:
+        description: 'JSON array of flake check names built as a gating matrix.'
+        type: string
+        default: '["project"]'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    uses: ./.github/workflows/runner-resolve.yml
+    with:
+      runner: ${{ inputs.runner }}
+
+  checks:
+    needs: resolve
+    uses: ./.github/workflows/nix-fleet.yml
+    with:
+      runner-labels: ${{ format('["{0}"]', needs.resolve.outputs.runner) }}
+      lint: false
+      canonical-check: ""
+      eval-checks: ${{ inputs.eval-checks }}
+    secrets: inherit

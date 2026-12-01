@@ -813,6 +813,14 @@
   :secrets   (BOT_PAT SUI_SIGNING_KEY)
   :consumers 0)
 
+(defworkflow blue-bidama
+  :file      "blue-bidama.yml"
+  :pattern   blue
+  :inputs    (runner eval-checks)
+  :outputs   ()
+  :secrets   ()
+  :consumers 0)
+
 (defworkflow blue-reuse
   :file      "blue-reuse.yml"
   :pattern   blue
