@@ -30,7 +30,8 @@ in
         )
       done
       cmp a.outdir b.outdir
-      [ "$(cat a.outdir)" = "$root/substrate-rust-build-00000000000000000000000000000000-rust_fixture-0.1.0/target/build/fixture.out" ]
+      [ "$(cat a.outdir)" = "$root/substrate-rust-build/00000000000000000000000000000000-rust_fixture-0.1.0/target/build/fixture.out" ]
+      [ -n "$(find "$root" -maxdepth 1 -name substrate-rust-build -type d -perm 0777)" ]
       [ "$(cat a/target/build/fixture.out/marker)" = a ]
       [ "$(cat b/target/build/fixture.out/marker)" = b ]
       touch $out

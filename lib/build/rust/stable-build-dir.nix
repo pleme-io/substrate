@@ -6,7 +6,8 @@ let
   ];
 
   preConfigureAt = root: ''
-    substrateStableBuildDir="${root}/substrate-rust-build-$(basename "$out")"
+    mkdir -p -m 0777 "${root}/substrate-rust-build"
+    substrateStableBuildDir="${root}/substrate-rust-build/$(basename "$out")"
     rm -f "$substrateStableBuildDir"
     ln -s "$PWD" "$substrateStableBuildDir"
     cd "$substrateStableBuildDir"
