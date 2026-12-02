@@ -86,6 +86,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os-matrix) }}
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"os":"macos-latest"},{"os":"macos-15"},{"os":"macos-14"},{"os":"macos-13"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - id: token

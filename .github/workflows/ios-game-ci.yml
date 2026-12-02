@@ -39,6 +39,7 @@ on:
 
 jobs:
   ci:
+    if: ${{ vars.PLEME_DARWIN_CI == 'on' }}
     runs-on: ${{ inputs.runner }}
     steps:
       - id: token

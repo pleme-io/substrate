@@ -644,6 +644,7 @@ jobs:
 
   darwin-signature:
     name: darwin — build-time code signatures
+    if: ${{ vars.PLEME_DARWIN_CI == 'on' }}
     runs-on: macos-latest
     steps:
       - id: token

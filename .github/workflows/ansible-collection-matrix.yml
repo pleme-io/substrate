@@ -34,6 +34,7 @@ jobs:
         # runner-policy: allow a cross-OS compatibility matrix; macOS has no self-hosted pool
         os: [ubuntu-latest, macos-latest]
         exclude:
+          - os: ${{ vars.PLEME_DARWIN_CI == 'on' && 'none' || 'macos-latest' }}
           - { python: '3.10', ansible: '2.18' }
           - { python: '3.13', ansible: '2.14' }
           - { python: '3.13', ansible: '2.15' }

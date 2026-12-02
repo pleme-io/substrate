@@ -93,6 +93,7 @@ concurrency:
 jobs:
   mac:
     name: Cross-compile + private autobump release
+    if: ${{ vars.PLEME_DARWIN_CI == 'on' }}
     runs-on: ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@v4

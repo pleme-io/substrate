@@ -243,6 +243,7 @@ jobs:
         include:
           - { os: ubuntu-latest, goos: linux, goarch: amd64 }
           - { os: macos-latest, goos: darwin, goarch: arm64 }
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"os":"macos-latest"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Install from Release + assert version (Verified)

@@ -63,6 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
         include:
           - slug: darwin-arm64
             # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
