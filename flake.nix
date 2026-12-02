@@ -564,6 +564,8 @@ EOF2
           # dir: runs the postInstall fragment on a fixture and byte-compares.
           rust-build-script-receipt =
             (import ./lib/build/rust/tests/build-script-receipt-test.nix { }).asCheck pkgs;
+          rust-stable-build-dir =
+            (import ./lib/build/rust/tests/stable-build-dir-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
           rust-rlib-dep-retention =
             (import ./lib/build/rust/tests/rlib-dep-retention-test.nix { }).asCheck pkgs;
           rust-wit-dir-order =

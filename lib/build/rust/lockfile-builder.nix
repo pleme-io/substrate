@@ -403,6 +403,7 @@ let
   hostTreeClosure = import ./host-tree-closure.nix { inherit lib; };
   buildScriptReceiptNormalize = (import ./build-script-receipt.nix).postInstall;
   rlibDepRetention = import ./rlib-dep-retention.nix { inherit lib; };
+  stableBuildDir = import ./stable-build-dir.nix { inherit lib; };
   # The test RUNNER for this path — `cargo test --frozen` over the
   # Cargo.lock-vendored workspace. See that file for why it runs cargo
   # rather than a buildRustCrate test tree, and for what it does NOT prove.
@@ -425,6 +426,7 @@ let
     # --out <specFile>` and name it here. Defaults to the canonical spec,
     # so existing consumers are unchanged.
     specFile ? defaultSpecFile,
+    stableBuildDirCrates ? stableBuildDir.crates,
     # Substrate guarantee: every fleet-wide buildRustCrate quirk in
     # plemeCrateOverrides applies by default. Callers can still pass an
     # explicit `defaultCrateOverrides` to extend — the merge order is
@@ -1361,6 +1363,14 @@ let
             + (overrideExtras.postInstall or "")
             + buildScriptReceiptNormalize
             + rlibDepRetention.postInstallFor (map depFor deps.runtime);
+        } // lib.optionalAttrs (stableBuildDir.appliesTo {
+          isDarwin = hostPkgs.stdenv.buildPlatform.isDarwin;
+          name = crate.name;
+          enabledFor = stableBuildDirCrates;
+        }) {
+          preConfigure = (args.preConfigure or "")
+            + (overrideExtras.preConfigure or "")
+            + stableBuildDir.preConfigure;
         };
         # Iterate `targetCrates` (per-target subset), NOT treeSpec.crates
         # (the multi-target universe). Restricts `built` to crates actually
