@@ -35,6 +35,16 @@ let
     blue = "the-blue";
   };
   over = cmds.overlay (pkgs // { blue = "overridden"; }) pkgs;
+  locked = (blue.commands { inherit lib; }) {
+    distributionOf = { bl, pkgs }: "dist:from-the-lock";
+    commands = rows;
+    blueFor = _: "the-blue";
+    bidamasFor = stubBidamas;
+  };
+  lockedSet = locked.setFor {
+    inherit pkgs;
+    blue = "the-blue";
+  };
   engine = blue.project {
     inherit lib;
     tree = ./blue-project-fixture;
@@ -48,7 +58,40 @@ let
       src = "/not/a/path";
     }).name
   );
+  plain = engine.projectFor {
+    inherit pkgs;
+    blue = pkgs.hello;
+    src = ./blue-project-fixture;
+  };
+  extended = engine.projectFor {
+    inherit pkgs;
+    blue = pkgs.hello;
+    src = ./blue-project-fixture;
+    extraChecks.mine = pkgs.hello;
+  };
+  clash = builtins.tryEval (
+    builtins.deepSeq (lib.attrNames (engine.projectFor {
+      inherit pkgs;
+      blue = pkgs.hello;
+      src = ./blue-project-fixture;
+      extraChecks.project = pkgs.hello;
+    }).checks) true
+  );
   results = {
+    aDistributionFunctionReplacesTheRoot = lockedSet.heni.bidamas == "dist:from-the-lock";
+    noExtraChecksIsTheIdentity =
+      lib.attrNames (builtins.removeAttrs extended.checks [ "mine" ]) == lib.attrNames plain.checks
+      && plain.checks.project.drvPath == (engine.projectFor {
+        inherit pkgs;
+        blue = pkgs.hello;
+        src = ./blue-project-fixture;
+        extraChecks = { };
+      }).checks.project.drvPath;
+    anExtraCheckJoinsTheChecks = extended.checks.mine == pkgs.hello;
+    theAggregateBuildsAnExtraCheck = lib.hasInfix (builtins.unsafeDiscardStringContext (toString pkgs.hello)) (builtins.unsafeDiscardStringContext extended.checks.project.buildCommand);
+    anExtraCheckCannotShadowTheAggregate = !clash.success;
+    aGateWithNoProblemsPasses = (engine.gate pkgs "g" [ ]).buildCommand == "touch $out";
+    aGateNamesEachProblem = lib.hasInfix "'bad thing'" (engine.gate pkgs "g" [ "bad thing" ]).buildCommand;
     everyCommandRowIsOnePackage = lib.attrNames packages == [
       "heni"
       "souji"

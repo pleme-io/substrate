@@ -1,6 +1,7 @@
 { lib }:
 {
-  root,
+  root ? null,
+  distributionOf ? null,
   commands,
   blueFor,
   bidamasFor ? null,
@@ -25,7 +26,11 @@ let
     { pkgs, blue }:
     let
       bl = libFor { inherit pkgs blue; };
-      distribution = bl.mkDistribution { inherit root pkgs; };
+      distribution =
+        if distributionOf != null then
+          distributionOf { inherit bl pkgs; }
+        else
+          bl.mkDistribution { inherit root pkgs; };
       blueApp = args: bl.mkBlueApp ({ inherit blue; bidamas = distribution; } // args);
     in
     {

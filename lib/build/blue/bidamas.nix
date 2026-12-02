@@ -516,11 +516,13 @@ rec {
           ${blue}/bin/blue check ${file} > /dev/null
       '';
 
-  # Fails when two packages define the same name.
+  # Fails when two packages define the same name (scope "distribution"), or
+  # one package defines a name twice (scope "namespace").
   #
-  # blue's namespace is flat across imports, so such a pair breaks any program
-  # that imports both, and the error surfaces far from its cause (an arity
-  # mismatch inside someone else's code). `owned`, when given, limits the
+  # Before per-bidama namespaces (2026-09-29) blue's namespace was flat across
+  # imports, so such a pair broke any program that imported both, and the
+  # error surfaced far from its cause (an arity mismatch inside someone else's
+  # code). `owned`, when given, limits the
   # gate to collisions touching those packages: a private distribution checks
   # itself against the public one without failing on the public one's choices.
   #
