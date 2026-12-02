@@ -310,7 +310,7 @@ jobs:
   budget:
     name: wall time within ${{ inputs.budget-seconds }} s
     needs: [policy, plan, lint, eval-checks, advisory-checks, node-eval, nodes]
-    if: ${{ always() && inputs.budget-seconds > 0 && inputs.flake-update == 'off' && needs.policy.outputs.started != '' }}
+    if: ${{ always() && inputs.budget-seconds != '0' && inputs.flake-update == 'off' && needs.policy.outputs.started != '' }}
     runs-on: ${{ fromJSON(inputs.runner-labels) }}
     continue-on-error: ${{ !inputs.budget-enforce }}
     steps:
