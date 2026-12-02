@@ -242,6 +242,10 @@ let
     # and five more pin the cases a freshness gate goes silently green on:
     # the empty subject set, a parser gap, and a directory-shaped generated
     # artifact. See the suite's own header.
+    "build/rust/workspace-test-cache" = {
+      min = 5;
+      verdict = fromPassedTotal (import ../build/rust/tests/workspace-test-cache-test.nix);
+    };
     "build/rust/cargo-nix-tie" = {
       min = 20;
       verdict = fromPassedTotal (import ../build/rust/tests/cargo-nix-tie-test.nix);

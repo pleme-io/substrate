@@ -1,0 +1,29 @@
+let
+  lib = (import <nixpkgs> { }).lib;
+  cache = import ../workspace-test-cache.nix { inherit lib; };
+  root = ./fixtures/workspace-tests;
+  files = cache.skeletonFiles root;
+  paths = map (f: f.path) files;
+  stub = p: lib.findFirst (f: f.path == p) null files;
+
+  assertions = [
+    { label = "a member's closure reaches the member it names only as a dev-dependency";
+      pred = cache.closureOf root "wt-core" == [ "wt-core" "wt-devonly" ]; }
+    { label = "a member with no path dependency closes over itself alone";
+      pred = cache.closureOf root "wt-devonly" == [ "wt-devonly" ]; }
+    { label = "the skeleton keeps every member's manifest";
+      pred = lib.elem "wt-core/Cargo.toml" paths && lib.elem "wt-devonly/Cargo.toml" paths; }
+    { label = "the skeleton stubs each member's library with an empty source";
+      pred = (stub "wt-core/src/lib.rs").text or null == ""; }
+    { label = "the skeleton carries no test target, so the seed compiles no member test";
+      pred = !(lib.elem "wt-core/tests/dev_deps.rs" paths); }
+  ];
+
+  failures = builtins.filter (a: !a.pred) assertions;
+in
+if failures == [ ]
+then { total = builtins.length assertions; passed = builtins.length assertions; }
+else throw ''
+  workspace-test-cache-test: ${toString (builtins.length failures)} of ${toString (builtins.length assertions)} assertions failed:
+  ${builtins.concatStringsSep "\n" (map (a: "  - " + a.label) failures)}
+''
