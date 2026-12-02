@@ -1,6 +1,9 @@
 { lib }:
 let
-  crates = [ "derive-deftly-macros" ];
+  crates = [
+    "blue-lang-pkg"
+    "derive-deftly-macros"
+  ];
 
   preConfigureAt = root: ''
     substrateStableBuildDir="${root}/substrate-rust-build-$(basename "$out")"
