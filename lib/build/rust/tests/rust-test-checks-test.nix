@@ -48,8 +48,10 @@ let
       pred = !((tc.surface { who = "f"; decl = { cargo = { }; }; mode = "lockfile"; buildDrv = pkgs.hello; mkTests = _: null; mkCargoTests = _: pkgs.hello; mkPerCrate = _: { rust-test-x = pkgs.hello; }; }) ? rust-test-x); }
     { label = "a root with no Cargo.lock gets no per-crate checks from the builder";
       pred = (rt.mkRustTestChecks pkgs { root = glob + "/crates/a"; }).checks == { }; }
-    { label = "the gate refuses a root with no Cargo.lock";
+    { label = "the gate refuses a root with no Cargo.lock when it requires a passed test";
       pred = refused (rt.mkRustTestGate pkgs { root = glob + "/crates/a"; }).drvPath; }
+    { label = "with min-passed 0 a root with no Cargo.lock passes, named in a warning, and builds no test";
+      pred = (rt.mkRustTestGate pkgs { root = glob + "/crates/a"; minPassed = 0; }).name == "rust-tests-gate-no-lock"; }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;

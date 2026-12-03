@@ -117,8 +117,17 @@ let
     };
 
   mkRustTestGate = pkgs: { minPassed ? 1, ... }@args:
+    let
+      noLock = "substrate/rust-tests: ${toString args.root} has no Cargo.lock; its tests cannot be pinned and run as nix checks until one is committed";
+    in
     if !(builtins.pathExists (asPath args.root + "/Cargo.lock"))
-    then throw "substrate/rust-tests: ${toString args.root} has no Cargo.lock; its tests cannot be pinned and run as nix checks until one is committed"
+    then
+      (if minPassed > 0 then throw noLock
+      else builtins.trace "warning: ${noLock}" (pkgs.runCommand "rust-tests-gate-no-lock" { } ''
+        echo ${lib.escapeShellArg noLock} >&2
+        mkdir -p "$out"
+        echo 0 > "$out/total"
+      ''))
     else let built = mkRustTestChecks pkgs (builtins.removeAttrs args [ "minPassed" ]);
     in gateOver pkgs { inherit minPassed; inherit (built) checks seed; };
 

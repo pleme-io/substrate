@@ -247,7 +247,7 @@ let
       verdict = fromPassedTotal (import ../build/rust/tests/workspace-test-cache-test.nix);
     };
     "build/rust/rust-test-checks" = {
-      min = 15;
+      min = 16;
       verdict = fromPassedTotal (import ../build/rust/tests/rust-test-checks-test.nix);
     };
     "build/rust/cargo-nix-tie" = {
