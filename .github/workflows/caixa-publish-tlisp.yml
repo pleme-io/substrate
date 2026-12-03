@@ -111,10 +111,16 @@ jobs:
       # manifests across the org checkout were the foreign one on
       # 2026-07-31, and no gate anywhere said so.
       - name: feira dialeto
-        run: |
-          set -euo pipefail
-          cd "${{ inputs.caixaPath }}"
-          nix run github:pleme-io/caixa#feira -- dialeto .
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            dialeto
+            .
+          working-directory: ${{ inputs.caixaPath }}
 
       # HARD as of 2026-07-31, for the same reason the cse-lint step above
       # was hardened three days earlier: the `|| echo "::warning::"` it
@@ -122,10 +128,15 @@ jobs:
       # violation, so a genuine failure rendered as an infrastructure
       # excuse on the path that pushes a git tag.
       - name: feira lint
-        run: |
-          set -euo pipefail
-          cd "${{ inputs.caixaPath }}"
-          nix run github:pleme-io/caixa#feira -- lint
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            lint
+          working-directory: ${{ inputs.caixaPath }}
 
       - name: Tag + push v<versao>
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

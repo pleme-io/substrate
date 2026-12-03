@@ -168,9 +168,15 @@ jobs:
       # here too: an image and a git tag should not ship off a manifest
       # nobody could classify.
       - name: Dialect gate (feira dialeto)
-        run: |
-          set -euo pipefail
-          nix run github:pleme-io/caixa#feira -- dialeto .
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            dialeto
+            .
 
       # The `if … else echo "::warning::…"` this replaces collapsed two
       # different facts into one green log line: "feira is unavailable"
@@ -179,9 +185,14 @@ jobs:
       # tag. A computed-then-discarded verdict is not a gate; the step's
       # presence in a green log asserted a check nobody had run.
       - name: Lint manifest (feira lint)
-        run: |
-          set -euo pipefail
-          nix run github:pleme-io/caixa#feira -- lint
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            lint
 
       - name: Build image with Nix
         run: nix build .#dockerImage --print-out-paths

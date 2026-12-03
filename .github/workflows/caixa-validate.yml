@@ -140,14 +140,17 @@ jobs:
       # caixaPath fails loudly instead of greening on nothing — the
       # vacuous-pass shape that made the previous two steps worthless.
       - name: feira dialeto
-        run: |
-          set -euo pipefail
-          cd "${{ inputs.caixaPath }}"
-          STRICT=""
-          if [ "${{ inputs.strictPalavra }}" = "true" ]; then
-            STRICT="--strict-palavra"
-          fi
-          nix run github:pleme-io/caixa#feira -- dialeto $STRICT .
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            dialeto
+            ${{ inputs.strictPalavra && '--strict-palavra' || '' }}
+            .
+          working-directory: ${{ inputs.caixaPath }}
 
       # Was `|| echo "::warning::feira lint unavailable; skipping"`. That
       # branch reported "unavailable" for BOTH causes — the app genuinely
@@ -155,10 +158,15 @@ jobs:
       # rendered as an infrastructure excuse and the job stayed green.
       # If the app is missing, that is a broken pipeline and should fail.
       - name: feira lint
-        run: |
-          set -euo pipefail
-          cd "${{ inputs.caixaPath }}"
-          nix run github:pleme-io/caixa#feira -- lint
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            lint
+          working-directory: ${{ inputs.caixaPath }}
 
       # Default TRUE since 2026-07-31. This is the only step that runs the
       # real `Caixa::from_lisp`, and it defaulted to false — which is
@@ -166,7 +174,12 @@ jobs:
       # without a single red build.
       - name: feira build (structural check)
         if: ${{ inputs.build }}
-        run: |
-          set -euo pipefail
-          cd "${{ inputs.caixaPath }}"
-          nix run github:pleme-io/caixa#feira -- build
+        uses: pleme-io/actions/checked-run@main
+        with:
+          program: nix
+          args: |
+            run
+            github:pleme-io/caixa#feira
+            --
+            build
+          working-directory: ${{ inputs.caixaPath }}
