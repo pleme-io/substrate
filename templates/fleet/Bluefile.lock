@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "bluefile_b3": "b3:728c6a2abd9bada41a7251c06b3db1ba676e95797144c10a415cd641f169cc72",
+  "bluefile_b3": "b3:bdd6be3e8dd68ff816b4362a5cf1bd8d94b4ed6a91b6480d14f1904c7a2c2061",
   "manifest": {
     "schema": 1,
     "name": "fleet-template",
@@ -8,8 +8,8 @@
     "needs": {},
     "when": "anytime",
     "sources": {
-      "sendan": {
-        "url": "github:pleme-io/bidama-sendan",
+      "kakehashi": {
+        "url": "github:pleme-io/bidama-kakehashi",
         "dir": "bidamas"
       }
     },
@@ -21,11 +21,11 @@
     "catalog": null
   },
   "sources": {
-    "sendan": {
-      "url": "github:pleme-io/bidama-sendan",
-      "rev": "fa5621de266cb586902640e5f3f266f5f8b3e4d3",
-      "narHash": "sha256-gX4DFWAmz5H0jvpZ9j+NZdE+kVQnTBlOkFvhXM3Lu4g=",
-      "storePath": "/nix/store/7rm831922xcvldw1g8inlspc18d011b1-source"
+    "kakehashi": {
+      "url": "github:pleme-io/bidama-kakehashi",
+      "rev": "42b3f7646d1b44b3799f3bf0693bd0ebd2a72418",
+      "narHash": "sha256-e/SSbFJioRs6Yk8rokL8RwZkx1OTXqUDzKX+dgYFuc4=",
+      "storePath": "/nix/store/jxc51v91kw09z36raaswvrlsvhc99n0g-source"
     }
   }
 }

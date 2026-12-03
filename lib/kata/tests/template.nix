@@ -207,12 +207,12 @@ in
     expr = lib.hasInfix "fleet_repo(1)" (builtins.readFile (templateDir + "/kijun.b"));
     expected = true;
   };
-  kijun-resolves-through-the-sendan-source = {
+  kijun-resolves-through-the-kakehashi-source = {
     expr = {
-      source = lib.hasInfix ''source("sendan", "github:pleme-io/bidama-sendan", "bidamas")'' (
+      source = lib.hasInfix ''source("kakehashi", "github:pleme-io/bidama-kakehashi", "bidamas")'' (
         builtins.readFile (templateDir + "/Bluefile")
       );
-      use = lib.hasInfix ''use("sendan/kakehashi/kijun"'' (builtins.readFile (templateDir + "/kijun.b"));
+      use = lib.hasInfix ''use("kakehashi/kijun"'' (builtins.readFile (templateDir + "/kijun.b"));
     };
     expected = {
       source = true;
