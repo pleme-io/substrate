@@ -138,7 +138,7 @@ jobs:
   #     zero-cell fan a downstream job silently skips.
   discover:
     name: discover image cells
-    runs-on: ${{ inputs.discover-runner != '' && inputs.discover-runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.discover-runner != '' && inputs.discover-runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       count: ${{ steps.matrix.outputs.count }}

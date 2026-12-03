@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   reuse:
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pleme-io/actions/blue-reuse@main

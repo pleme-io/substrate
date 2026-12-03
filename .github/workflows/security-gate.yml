@@ -65,7 +65,7 @@ permissions:
 jobs:
   audit:
     name: 'dependency vulnerabilities'
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     if: inputs.check-dependencies == 'true'
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
 
   sbom:
     name: 'SBOM generation'
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - uses: actions/checkout@v4
       - id: sbom
@@ -90,7 +90,7 @@ jobs:
 
   license-headers:
     name: 'SPDX header sweep'
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     if: inputs.check-license-headers == 'true'
     steps:
       - uses: actions/checkout@v4

@@ -63,7 +63,7 @@ jobs:
   release:
     name: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     outputs:
       released: ${{ steps.bump.outputs.released }}
       name: ${{ steps.bump.outputs.name }}
@@ -103,7 +103,7 @@ jobs:
     name: chart
     needs: release
     if: needs.release.outputs.released == 'true'
-    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     permissions:
       contents: read
       packages: write
@@ -128,7 +128,7 @@ jobs:
     name: deploy
     needs: release
     if: needs.release.outputs.released == 'true'
-    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main

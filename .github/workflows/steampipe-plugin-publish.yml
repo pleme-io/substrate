@@ -66,7 +66,7 @@ jobs:
           - { goos: linux,  goarch: arm64,  suffix: linux-arm64 }
           - { goos: darwin, goarch: amd64,  suffix: darwin-amd64 }
           - { goos: darwin, goarch: arm64,  suffix: darwin-arm64 }
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -105,7 +105,7 @@ jobs:
   hub-publish:
     name: Steampipe Hub publish (notice)
     needs: build
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - name: Resolve org
         id: org
