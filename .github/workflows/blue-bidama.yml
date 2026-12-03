@@ -67,11 +67,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - if: hashFiles('gen/test-beside.baseline') != ''
-        uses: pleme-io/actions/blue-setup@main
-      - name: test-beside ledger holds or shrinks, or a new row carries its receipt
-        if: hashFiles('gen/test-beside.baseline') != ''
-        run: blue run --quiet gen/test-beside.b -- ratchet "${{ github.event.pull_request.base.sha || github.event.before }}"
+      - uses: pleme-io/actions/blue-ledger@main
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   heavy:
     needs: resolve
