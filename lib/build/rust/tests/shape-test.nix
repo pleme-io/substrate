@@ -173,12 +173,13 @@ let
 
     (testHelpers.mkTest "release-binaries-build-with-nix-on-the-route-and-keep-the-matrix-valid"
       (lib.hasInfix "        type: string\n        default: \"nix\"\n" rustBinaryRelease
-        && lib.hasInfix "    runs-on: \${{ inputs.builder == 'nix' && (inputs.runner" rustBinaryRelease
+        && lib.hasInfix "    runs-on: \${{ (inputs.builder == 'nix' || " rustBinaryRelease
+        && lib.hasInfix "    runs-on: \${{ (inputs.builder == 'nix' || " rustRelease
         && lib.hasInfix "        if: inputs.builder == 'nix' && contains(matrix.target, '-linux-')\n        uses: pleme-io/actions/nix-rust-binary@main\n" rustBinaryRelease
         && lib.hasInfix "        if: inputs.builder == 'nix' && contains(matrix.rust_target, '-linux-')\n        uses: pleme-io/actions/nix-rust-binary@main\n" rustRelease
-        && !(lib.hasInfix "PLEME_DARWIN_CI == 'on' && inputs.builder" rustBinaryRelease)
-        && !(lib.hasInfix "PLEME_DARWIN_CI == 'on' && inputs.builder" rustRelease))
-      "the release binaries build with nix on the route, the darwin legs are skipped by step, never by a matrix exclude: an exclude naming a key only the include list carries stops the run before any job (joeira run 47147863159)")
+        && !(lib.hasInfix "exclude:" rustBinaryRelease)
+        && !(lib.hasInfix "exclude:" rustRelease))
+      "the release binaries build with nix on the route, the darwin legs are skipped by step and routed to the route when skipped, never removed by a matrix exclude: an exclude naming a key only the include list carries stops the run before any job (joeira runs 47147863159, 47148540741)")
 
     (testHelpers.mkTest "cargo-ci-tests-run-as-nix-checks-and-cargo-test-is-off-by-default"
       (lib.hasInfix "      cargo-test:\n" cargoCi

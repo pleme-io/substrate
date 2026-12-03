@@ -63,11 +63,10 @@ on:
 jobs:
   build:
     name: ${{ matrix.slug }}
-    runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.runner }}
+    runs-on: ${{ (inputs.builder == 'nix' || !(contains(matrix.rust_target, 'apple-darwin') && !(inputs.builder == 'cargo' && vars.PLEME_DARWIN_CI == 'on')) == false) && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
         include:
           - slug: darwin-arm64
             # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
@@ -88,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
-        if: inputs.builder == 'cargo'
+        if: inputs.builder == 'cargo' && !(contains(matrix.rust_target, 'apple-darwin') && !(inputs.builder == 'cargo' && vars.PLEME_DARWIN_CI == 'on'))
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_target }}
@@ -103,7 +102,7 @@ jobs:
           directory: .
 
       - name: Build release binary
-        if: inputs.builder == 'cargo'
+        if: inputs.builder == 'cargo' && !(contains(matrix.rust_target, 'apple-darwin') && !(inputs.builder == 'cargo' && vars.PLEME_DARWIN_CI == 'on'))
         env:
           CRATE: ${{ inputs.crateName }}
           TARGET: ${{ matrix.rust_target }}
