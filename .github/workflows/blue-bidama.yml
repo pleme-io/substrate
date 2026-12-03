@@ -1,7 +1,8 @@
 # Adopt: jobs: { bidama: { uses: pleme-io/substrate/.github/workflows/blue-bidama.yml@main, secrets: inherit } }
 # The CI of one bidama repository (repo-forge archetype bidama-repo): place the run on plo for a
 # trusted event, then build the flake checks through nix-fleet: the ship tier on main and pull
-# requests, the heavy tier (and the closure pushed to sui) on a v* tag. Everything is a nix check.
+# requests, the heavy tier (and the closure pushed to sui) on a v* tag. Everything is a nix check
+# but the ledger ratchet, which needs the base commit: gen/test-beside.b -- ratchet <base>.
 name: blue-bidama
 
 on:
@@ -57,6 +58,20 @@ jobs:
       canonical-check: ""
       eval-checks: ${{ inputs.eval-checks }}
     secrets: inherit
+
+  ledger:
+    needs: resolve
+    if: github.ref_type != 'tag' && (github.event.pull_request.base.sha != '' || (github.event.before != '' && github.event.before != '0000000000000000000000000000000000000000'))
+    runs-on: ${{ needs.resolve.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: hashFiles('gen/test-beside.baseline') != ''
+        uses: pleme-io/actions/blue-setup@main
+      - name: test-beside ledger holds or shrinks, or a new row carries its receipt
+        if: hashFiles('gen/test-beside.baseline') != ''
+        run: blue run --quiet gen/test-beside.b -- ratchet "${{ github.event.pull_request.base.sha || github.event.before }}"
 
   heavy:
     needs: resolve
