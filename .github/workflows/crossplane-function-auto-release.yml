@@ -96,7 +96,6 @@ jobs:
     uses: ./.github/workflows/runner-resolve.yml
     with:
       runner: ${{ inputs.runner }}
-      public-runner-default: "ubuntu-24.04"
 
   publish:
     name: Build + embed runtime image + push Function xpkg

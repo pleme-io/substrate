@@ -280,7 +280,6 @@ jobs:
     uses: ./.github/workflows/runner-resolve.yml
     with:
       runner: ${{ inputs.runner }}
-      public-runner-default: "ubuntu-24.04"
 
   push:
     name: Build & push image

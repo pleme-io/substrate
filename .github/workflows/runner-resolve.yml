@@ -14,9 +14,9 @@ on:
         type: string
         default: ""
       public-runner-default:
-        description: "The label a public caller resolves to when nothing else names one."
+        description: "The label a trusted public caller resolves to when nothing else names one. Empty reads vars.RUNNER_PUBLIC_DEFAULT, then pleme-public-org (plo's org runners); a fork head still resolves to the untrusted default."
         type: string
-        default: "ubuntu-latest"
+        default: ""
       overflow-runner:
         description: "The self-hosted label a trusted public job overflows to. Empty reads vars.RUNNER_OVERFLOW_RUNNER, then pleme-public-build."
         type: string
@@ -66,7 +66,7 @@ jobs:
         with:
           override: ${{ inputs.runner }}
           private-runner-default: ${{ vars.PRIVATE_BUILDER_RUNNER || 'pleme-private' }}
-          public-runner-default: ${{ inputs.public-runner-default }}
+          public-runner-default: ${{ inputs.public-runner-default || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org' }}
           pressure: ${{ inputs.pressure || vars.RUNNER_PRESSURE }}
           overflow-runner: ${{ inputs.overflow-runner || vars.RUNNER_OVERFLOW_RUNNER || 'pleme-public-build' }}
           overflow-threshold: ${{ inputs.overflow-threshold || vars.RUNNER_OVERFLOW_THRESHOLD || '10' }}

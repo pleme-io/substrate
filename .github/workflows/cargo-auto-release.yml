@@ -152,7 +152,6 @@ jobs:
     uses: ./.github/workflows/runner-resolve.yml
     with:
       runner: ${{ inputs.runner }}
-      public-runner-default: "ubuntu-latest"
 
   # The routing precondition, asserted rather than documented.
   #

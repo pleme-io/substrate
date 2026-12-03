@@ -236,7 +236,6 @@ jobs:
     uses: ./.github/workflows/runner-resolve.yml
     with:
       runner: ${{ inputs.runner }}
-      public-runner-default: "ubuntu-latest"
 
   plan-flake-check:
     name: plan flake-check shards
