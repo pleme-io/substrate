@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "bluefile_b3": "b3:9216c2fca52a8995f2b53215e453fa9f90eaf1023392cf501a151f3bf0143ab3",
+  "manifest": {
+    "schema": 1,
+    "name": "refusal_dep",
+    "version": "0.1.0",
+    "needs": {},
+    "when": "anytime",
+    "sources": {},
+    "packages": [],
+    "runs": {},
+    "tools": [],
+    "checks": {},
+    "apps": {},
+    "catalog": null
+  },
+  "sources": {}
+}

@@ -91,9 +91,18 @@ let
   # A package's `Bluefile.lock`, parsed. Refuses a package with no lock, or one
   # in a layout this file was not written against.
   lockOf = { name, src }:
-    let path = src + "/Bluefile.lock";
+    let
+      path = src + "/Bluefile.lock";
+      built = lib.filter (c: c ? outputs) (lib.attrValues (builtins.getContext (toString src)));
     in
-    if !builtins.pathExists path then
+    if built != [ ] then
+      throw ''
+        bidama "${name}": its source is a derivation's output, so reading its
+        Bluefile.lock would build that derivation while nix evaluates
+        (import-from-derivation), and every evaluation would wait on a build of
+        blue. Give mkBidama a path or a fetched tree with its lock committed.
+      ''
+    else if !builtins.pathExists path then
       throw ''
         bidama "${name}" has no Bluefile.lock. Nix reads blue's evaluation of
         the Bluefile rather than guessing at it; write it with
@@ -323,9 +332,12 @@ rec {
       paths = lib.concatMap (b: lib.optional (b ? analysis) b.analysis) (lib.attrValues bidamas);
     };
 
-  mkBlueWithBidamas = { blue, bidamas, name ? "blue-with-bidamas", bin ? "blue", tools ? [ ], analysis ? true }:
+  mkBlueWithBidamas = { blue, bidamas, name ? "blue-with-bidamas", bin ? "blue", tools ? [ ], analysis ? true, roots ? [ ] }:
     assert wrapperGiven "mkBlueWithBidamas";
-    let distribution = mkBluePath { inherit bidamas; }; in
+    let
+      distribution = mkBluePath { inherit bidamas; };
+      dist = lib.optional (bidamas != { }) "${distribution}" ++ map toString roots;
+    in
     runCommand name {
       nativeBuildInputs = [ wrapper.pkg ];
       meta.mainProgram = bin;
@@ -333,7 +345,7 @@ rec {
     } ''
       mkdir -p $out/bin
       ${wrapper.fn} ${blue}/bin/blue $out/bin/${bin} ${lib.concatStringsSep " " (
-        [ ''--suffix BLUE_DIST : "${distribution}"'' ]
+        [ ''--suffix BLUE_DIST : "${lib.concatStringsSep ":" dist}"'' ]
         ++ lib.optional analysis ''--suffix BLUE_CACHE_SHARED : "${mkAnalysis { inherit bidamas; }}"''
         ++ lib.optional (tools != [ ]) ''--suffix PATH : "${lib.makeBinPath tools}"''
       )}
@@ -416,9 +428,9 @@ rec {
   # `root`, when given, is a directory of the project paths the program
   # declared it reads (the Bluefile's `generate(…, inputs)`), exported as
   # $GEN_ROOT; without it the derivation is exactly what it was before.
-  mkGenerated = { blue, bidamas, program, name, tools ? [ ], root ? null }:
+  mkGenerated = { blue, bidamas, program, name, tools ? [ ], root ? null, sourceRoots ? [ ] }:
     runCommand name { nativeBuildInputs = tools; } ''
-      ${lib.optionalString (root != null) "GEN_ROOT=${root} "}GEN_OUT=$out BLUE_PATH=${mkBluePath { inherit bidamas; }} ${blue}/bin/blue run ${program}
+      ${lib.optionalString (root != null) "GEN_ROOT=${root} "}GEN_OUT=$out BLUE_PATH=${lib.concatStringsSep ":" ([ "${mkBluePath { inherit bidamas; }}" ] ++ sourceRoots)} ${blue}/bin/blue run ${program}
     '';
 
   # A blue program run as its own cached derivation — the Bluefile's
@@ -453,11 +465,11 @@ rec {
   # pass over nothing. The tally is the output, for reading after the fact;
   # with `coverage`, the coverage record too (`--coverage --json`), which
   # `checks.test-beside` reads instead of running the tests again.
-  mkTestCheck = { blue, bidamas, file, name, tools ? [ ], root ? null, env ? { }, coverage ? false }:
+  mkTestCheck = { blue, bidamas, file, name, tools ? [ ], root ? null, env ? { }, coverage ? false, sourceRoots ? [ ] }:
     let
       bluePath = mkBluePath { inherit bidamas; };
       envPrefix = lib.concatStrings (lib.mapAttrsToList (k: v: "${k}=${lib.escapeShellArg v} ") env);
-      command = "${envPrefix}${lib.optionalString (root != null) "GEN_ROOT=${root} "}BLUE_PATH=${bluePath} ${blue}/bin/blue test ${file}${lib.optionalString coverage " --coverage --json"}";
+      command = "${envPrefix}${lib.optionalString (root != null) "GEN_ROOT=${root} "}BLUE_PATH=${lib.concatStringsSep ":" ([ "${bluePath}" ] ++ sourceRoots)} ${blue}/bin/blue test ${file}${lib.optionalString coverage " --coverage --json"}";
     in
     runCommand name { nativeBuildInputs = tools; passthru.test = { inherit command root file tools bluePath; }; } ''
       ${command} > $out
@@ -489,7 +501,7 @@ rec {
   # executable: on PATH, behind a launchd agent or a systemd unit (substrate's
   # `services.tehai` is a caller). substrate carried a copy of it,
   # `mkBlueProgramPackage`, for one day (2026-09-27), before recon found this.
-  mkBlueApp = { blue, bidamas, name, program ? null, source ? null, tools ? [ ], env ? { }, chdir ? null }:
+  mkBlueApp = { blue, bidamas, name, program ? null, source ? null, tools ? [ ], env ? { }, chdir ? null, check ? true }:
     assert wrapperGiven "mkBlueApp";
     assert lib.assertMsg ((program == null) != (source == null))
       "mkBlueApp ${name}: give exactly one of `program` (a .b file) or `source` (its text)";
@@ -512,9 +524,19 @@ rec {
         mkdir -p $out/bin
         ${lib.optionalString (source != null) ''mkdir -p $out/share/blue && cp "$sourcePath" "${file}"''}
         ${wrapper.fn} ${blue}/bin/blue $out/bin/${name} ${lib.concatStringsSep " " flags}
-        HOME=$TMPDIR BLUE_CHECK_CACHE=off BLUE_PATH="${mkBluePath { inherit bidamas; }}" \
-          ${blue}/bin/blue check ${file} > /dev/null
+        ${lib.optionalString check (appCheckStep { inherit blue bidamas file; })}
       '';
+
+  appCheckStep = { blue, bidamas, file }: ''
+    HOME=$TMPDIR BLUE_CHECK_CACHE=off BLUE_PATH="${mkBluePath { inherit bidamas; }}" \
+      ${blue}/bin/blue check ${file} > /dev/null
+  '';
+
+  mkAppCheck = { blue, bidamas, name, program }:
+    runCommand name { } ''
+      ${appCheckStep { inherit blue bidamas; file = "${program}"; }}
+      touch $out
+    '';
 
   # Fails when two packages define the same name (scope "distribution"), or
   # one package defines a name twice (scope "namespace").
@@ -649,18 +671,13 @@ rec {
   # namespaces do not bind that name, so it is meaning. The fixtures are
   # written here, not committed, so the repository's own corpus stays free of
   # errors. The positive control is the dependency, built by mkBidama itself.
-  mkCheckRefusalCheck = { blue, name ? "bidama-check-refuses" }:
+  mkCheckRefusalCheck = { blue, name ? "bidama-check-refuses", dependency ? ./bidama-refusal-fixture/refusal_dep }:
     let
       bin = "${blue}/bin/blue";
       dep = mkBidama {
         name = "refusal_dep";
         inherit blue;
-        src = runCommand "refusal-dep-src" { } ''
-          mkdir -p $out
-          printf 'def one()\n  1\nend\n' > $out/refusal_dep.b
-          printf 'package("refusal_dep", "0.1.0")\n' > $out/Bluefile
-          cd $out && ${bin} lock . > /dev/null
-        '';
+        src = dependency;
       };
       bad = runCommand "refusal-bad-src" { } ''
         mkdir -p $out

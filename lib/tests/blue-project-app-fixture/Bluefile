@@ -1,0 +1,2 @@
+package("fixture_app", "0.1.0")
+app("hello", "hello.b")

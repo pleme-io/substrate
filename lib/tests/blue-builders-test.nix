@@ -22,6 +22,16 @@ let
     runCommand = stubRun;
   };
   refused = builtins.tryEval (noJoin.mkBluePath { bidamas = { }; }).paths;
+  real = (import ../build/blue { }).bidamas {
+    inherit lib;
+    inherit (pkgs) runCommand symlinkJoin makeBinaryWrapper;
+    blue = pkgs.hello;
+  };
+  builtSource = builtins.tryEval (builtins.deepSeq
+    (real.mkBidama { name = "built"; blue = pkgs.hello; src = pkgs.runCommand "built-src" { } "mkdir $out"; }).drvPath true);
+  committed = builtins.tryEval (builtins.deepSeq
+    (real.mkBidama { name = "refusal_dep"; blue = pkgs.hello; src = ../build/blue/bidama-refusal-fixture/refusal_dep; }).drvPath true);
+  appOf = check: real.mkBlueApp ({ blue = pkgs.hello; bidamas = { }; name = "a"; source = "def main()\n  1\nend\n"; } // lib.optionalAttrs (check != null) { inherit check; });
   results = {
     joinsEveryBidamaIntoOnePath = joined.paths == [
       "pa"
@@ -29,6 +39,11 @@ let
     ];
     namesThePathBlueDash = joined.name == "blue-path";
     refusesWithoutSymlinkJoin = !refused.success;
+    aDerivationOutputSourceIsRefusedWhileEvaluating = !builtSource.success;
+    aCommittedSourceWithItsLockEvaluates = committed.success && committed.value;
+    anAppRunsBlueCheckByDefault = lib.hasInfix "bin/blue check" (appOf null).buildCommand;
+    anAppWithCheckOffBuildsWithNoBlueStep = !(lib.hasInfix "bin/blue check" (appOf false).buildCommand);
+    theAppCheckIsItsOwnDerivation = lib.hasInfix "bin/blue check" (real.mkAppCheck { blue = pkgs.hello; bidamas = { }; name = "c"; program = ./blue-project-app-fixture/hello.b; }).buildCommand;
   };
 in
 pkgs.runCommand "blue-builders-test" { } ''

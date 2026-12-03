@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "bluefile_b3": "b3:07eaa98e973c0a0cc096e24d85651b4b19ea61347c252154a648ff4801109802",
+  "manifest": {
+    "schema": 1,
+    "name": "fixture_app",
+    "version": "0.1.0",
+    "needs": {},
+    "when": "anytime",
+    "sources": {},
+    "packages": [],
+    "runs": {},
+    "tools": [],
+    "checks": {},
+    "apps": {
+      "hello": {
+        "file": "hello.b"
+      }
+    },
+    "catalog": null
+  },
+  "sources": {}
+}

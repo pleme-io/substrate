@@ -77,6 +77,11 @@ let
       extraChecks.project = pkgs.hello;
     }).checks) true
   );
+  withApp = engine.projectFor {
+    inherit pkgs;
+    blue = pkgs.hello;
+    src = ./blue-project-app-fixture;
+  };
   results = {
     aDistributionFunctionReplacesTheRoot = lockedSet.heni.bidamas == "dist:from-the-lock";
     noExtraChecksIsTheIdentity =
@@ -107,6 +112,8 @@ let
       b = 2;
     };
     theEngineRefusesAStringSrc = !stringSrc.success;
+    anAppRowHasItsCheckOffTheRunPath = withApp.checks ? app-hello-checks && lib.hasInfix "bin/blue check" withApp.checks.app-hello-checks.buildCommand;
+    anAppRowBuildsWithNoBlueStep = !(lib.hasInfix "bin/blue check" withApp.packages.hello.buildCommand);
   };
 in
 pkgs.runCommand "blue-project-test" { } ''

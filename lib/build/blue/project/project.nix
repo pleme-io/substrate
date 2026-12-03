@@ -42,7 +42,7 @@
 # | `tool(name[, platforms])` | the nixpkgs attribute, on PATH for the runner, runs, checks and apps; with `platforms`, only on those (`linux`, `darwin`), and skipped elsewhere |
 # | `run(name, file[, reads[, inputs]])` | `packages.<name>`: `blue run file` with `RUN_OUT=$out`, `RUN_READS/<read>` holding each read run's output, and `inputs` under `$GEN_ROOT` |
 # | `check(name, file[, inputs][, {stage:, kind:}])` | `checks.<name>`: `blue test file`; `inputs` are the project paths the tests read, under `$GEN_ROOT`; `stage` (push, ci, post_merge, release) is read by `blue test DIR --stage` and the pre-push gate list, and a `post_merge` row is `postMerge.<name>` instead, out of `checks` and `checks.project` |
-# | `app(name, file)` | `apps.<name>` and `packages.<name>`: the program installed as a command (`mkBlueApp`, the project's bidamas and tools) that runs `blue run file` from the caller's directory, and an `overlays.default` entry `<name>` for a consumer's package set; with a runner, `packages.appliance-<name>` (`nix/bundle.nix`: `blue bundle` seals the program and the lock's verified capabilities onto `blue-appliance`, one executable held to them, pure when the lock records none) and, on Linux, `packages.appliance-<name>-image` (that executable alone in a scratch image) |
+# | `app(name, file)` | `apps.<name>` and `packages.<name>`: the program installed as a command (`mkBlueApp`, the project's bidamas and tools) that runs `blue run file` from the caller's directory, built with no blue step (the core, the dist and the file, so an edit rebuilds one wrapper), `checks.app-<name>-checks` (`blue check` on the program, off the run path), and an `overlays.default` entry `<name>` for a consumer's package set; with a runner, `packages.appliance-<name>` (`nix/bundle.nix`: `blue bundle` seals the program and the lock's verified capabilities onto `blue-appliance`, one executable held to them, pure when the lock records none) and, on Linux, `packages.appliance-<name>-image` (that executable alone in a scratch image) |
 # | `generate(name, output, program[, inputs])` | `packages.generated-<name>`, `checks.generated-<name>-fresh`; `inputs` are the project paths the program reads, under `$GEN_ROOT` |
 # | `catalog(path)` | `packages.bidama-catalog`, `checks.bidama-catalog-fresh` |
 # | `coverage(file)` | the program whose `blue run file -- policy` prints the policy `checks.test-beside` judges by (tesuto `level` and `waive` entries, hadome `untested: <pkg> <n>` debt); with none, every package at enforce with no debt |
@@ -228,13 +228,13 @@ let
   #          caller has none, and an `image(...)` is then refused by name
   #   appliance  the `blue-appliance` runner for the system (static musl on
   #          Linux), or null, and an `app` then lowers to no appliance
-  projectFor = { pkgs, blue, src, fetchTree ? builtins.fetchTree, base ? null, oci ? null, moduleTrio ? null, toolchainEntries ? null, legacy ? { }, chartLibraries ? { }, component ? null, appliance ? null, tameshi ? null, postMerge ? [ ], assurance ? { }, shards ? { }, extraChecks ? { } }:
+  projectFor = { pkgs, blue, core ? (blue.passthru.blue or blue), src, fetchTree ? builtins.fetchTree, base ? null, oci ? null, moduleTrio ? null, toolchainEntries ? null, legacy ? { }, chartLibraries ? { }, component ? null, appliance ? null, tameshi ? null, postMerge ? [ ], assurance ? { }, shards ? { }, extraChecks ? { } }:
     assert lib.assertMsg (builtins.isPath src)
       "lib.project: src must be a path; pass `src = ./.` from the project's flake.nix";
     let
       bl = import ../bidamas.nix {
         inherit (pkgs) lib runCommand symlinkJoin makeWrapper makeBinaryWrapper;
-        inherit blue;
+        blue = core;
       };
       lock = readLock src;
       m = lock.manifest;
@@ -299,8 +299,9 @@ let
       refusedSources = lib.filterAttrs (_: f: f ? refused) fetched;
 
       common = { inherit blue bidamas tools; };
+      sourceRoots = map (f: "${f.root}") (lib.filter (f: f ? root) (lib.attrValues fetched));
 
-      runner = bl.mkBlueWithBidamas { inherit blue bidamas tools name; bin = name; };
+      runner = bl.mkBlueWithBidamas { inherit bidamas tools name; blue = core; bin = name; };
 
       runs = lib.fix (self: lib.mapAttrs
         (rn: r: bl.mkRun (common // {
@@ -335,6 +336,7 @@ let
         (g: spec: lib.nameValuePair "generated-${g}" (bl.mkGenerated (common // {
           name = "generated-${g}";
           program = programFile spec.program;
+          inherit sourceRoots;
         } // lib.optionalAttrs ((spec.inputs or [ ]) != [ ]) {
           root = inputsRoot "generated-${g}" spec.inputs;
         })))
@@ -378,7 +380,7 @@ let
             '')
             (spec.assets or [ ]));
         in
-        (import ./image.nix { inherit lib pkgs oci blue cargoLock; }).build {
+        (import ./image.nix { inherit lib pkgs oci cargoLock; blue = core; }).build {
           what = "image(\"${iname}\")";
           name = iname;
           inherit (spec) repository;
@@ -518,7 +520,9 @@ let
       vms = import ./vm-check.nix { inherit lib pkgs blue src tree; checks = m.vm_checks or { }; };
 
       lowered = import ./service.nix {
-        inherit lib pkgs blue bl common src m name bluePath programFile lockFile imageGate oci moduleTrio chartLibraries component cargoLock tree;
+        inherit lib pkgs bl src m name bluePath programFile lockFile imageGate oci moduleTrio chartLibraries component cargoLock tree;
+        blue = core;
+        common = common // { blue = core; };
         projectBidamas =
           let carried = map (p: p.name) (roots.sourced ++ found); in
           if carried == [ ] then null
@@ -543,7 +547,7 @@ let
         workloads;
 
       commands = lib.mapAttrs
-        (an: a: bl.mkBlueApp (common // { name = an; program = programFile a.file; }))
+        (an: a: bl.mkBlueApp (common // { blue = core; name = an; program = programFile a.file; check = false; }))
         m.apps;
 
       packages = disjoint "package" runs
@@ -611,6 +615,13 @@ let
         // lib.listToAttrs (map
           (n: lib.nameValuePair "bidama-form-${n}" own.${n}.formCheck)
           ownNames))
+        // lib.mapAttrs'
+          (an: a: lib.nameValuePair "app-${an}-checks" (bl.mkAppCheck {
+            inherit blue bidamas;
+            name = "app-${an}-checks";
+            program = programFile a.file;
+          }))
+          m.apps
         // {
           repository-lock-fresh = bl.mkBluefileCheck {
             inherit blue;
@@ -677,7 +688,7 @@ let
             '';
       };
 
-      testCheck = cn: c: extra: bl.mkTestCheck (common // { name = cn; file = programFile c.file; }
+      testCheck = cn: c: extra: bl.mkTestCheck (common // { name = cn; file = programFile c.file; inherit sourceRoots; }
         // lib.optionalAttrs ((c.inputs or [ ]) != [ ]) { root = inputsRoot "check-${cn}" c.inputs; }
         // extra);
 
@@ -753,7 +764,7 @@ let
 
       app = an: program: {
         type = "app";
-        program = "${bl.mkBlueApp (common // { name = an; inherit program; })}/bin/${an}";
+        program = "${bl.mkBlueApp (common // { blue = core; name = an; inherit program; })}/bin/${an}";
       };
 
       apps = disjoint "app"
@@ -809,12 +820,14 @@ let
       checks = builtins.removeAttrs (disjoint "check" preMergeChecks { project = aggregate; })
         (lib.optionals (!assuranceOn) assuranceNames);
     };
+  embedRoots = map (f: f.root)
+    (lib.filter (f: f ? root) (lib.attrValues (sourcesOf builtins.fetchTree (readLock tree))));
 in
 {
   inherit projectFor disjoint distributionOf gate;
 
-  embedSources = lib.concatStringsSep ":" (map (f: f.root)
-    (lib.filter (f: f ? root) (lib.attrValues (sourcesOf builtins.fetchTree (readLock tree)))));
+  inherit embedRoots;
+  embedSources = lib.concatStringsSep ":" embedRoots;
 
   # `blue.lib.project { src = ./.; }`: the flake outputs of a blue project,
   # for every system blue itself is built for. The runner is `packages.default`
@@ -825,12 +838,13 @@ in
   #   pkgsFor   system -> nixpkgs
   #   ociFor    system -> substrate's image builders, or null
   #   applianceFor  system -> the `blue-appliance` runner, or null
-  mkProjectOutputs = { systems, blueFor, pkgsFor, ociFor ? (_: null), moduleTrio ? null, toolchainEntries ? null, chartLibraries ? { }, componentFor ? (_: null), applianceFor ? (_: null), tameshi ? null }: { src, legacy ? { }, shards ? { }, assurance ? { }, checks ? null }:
+  mkProjectOutputs = { systems, blueFor, coreFor ? blueFor, pkgsFor, ociFor ? (_: null), moduleTrio ? null, toolchainEntries ? null, chartLibraries ? { }, componentFor ? (_: null), applianceFor ? (_: null), tameshi ? null }: { src, legacy ? { }, shards ? { }, assurance ? { }, checks ? null }:
     let
       per = lib.genAttrs systems (system: projectFor {
         inherit src moduleTrio toolchainEntries legacy chartLibraries tameshi shards assurance;
         pkgs = pkgsFor system;
         blue = blueFor system;
+        core = coreFor system;
         oci = ociFor system;
         component = componentFor system;
         appliance = applianceFor system;
