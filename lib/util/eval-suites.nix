@@ -250,6 +250,10 @@ let
       min = 16;
       verdict = fromPassedTotal (import ../build/rust/tests/rust-test-checks-test.nix);
     };
+    "util/sdlc-parts" = {
+      min = 8;
+      verdict = fromPassedTotal (import ./tests/sdlc-parts-test.nix);
+    };
     "build/rust/rust-binary" = {
       min = 9;
       verdict = fromPassedTotal (import ../build/rust/tests/rust-binary-test.nix);
@@ -319,7 +323,10 @@ let
   # `rust-shape`'s `known-set-covers-every-flake-call-site`, which reads
   # flake.nix to catch the closed set drifting from its call sites.
   workflowText = builtins.readFile workflow;
-  unwired = builtins.filter (n: !(lib.hasInfix "only = \"${n}\"" workflowText)) names;
+  unwired = builtins.filter
+    (n: !(lib.hasInfix "only = \"${n}\"" workflowText
+      || lib.hasInfix "checks.x86_64-linux.eval-suite-${lib.replaceStrings [ "/" ] [ "-" ] n}'" workflowText))
+    names;
   coverage =
     if unwired == [ ] then
       {

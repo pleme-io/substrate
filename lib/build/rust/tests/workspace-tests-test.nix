@@ -207,6 +207,10 @@ let
       (builtins.attrNames undeclared == [ "build" "rust-test-wt-core" "rust-test-wt-devonly" ])
       "a consumer that declared nothing gets one rust-test-<crate> check per member beside build, and no cargo-vendored tests check")
 
+    (testHelpers.mkTest "regen-is-the-verb-and-the-old-name-stays"
+      (let a = (outputsFor { }).apps; in a ? regen && a ? regenerate-cargo-nix && a ? regenerate && a.regenerate-cargo-nix.program == a.regen.program && a ? release && a ? bump && a ? check-all)
+      "the tool builder names regenerate once, as blue does (regen), and keeps regenerate-cargo-nix and regenerate as aliases of it")
+
     (testHelpers.mkTest "opted-in-consumer-gets-no-per-crate-tests"
       (succeeds (!(optedIn ? rust-test-wt-core)))
       "the cargo-vendored runner already runs the workspace, so per-crate checks are not added beside it")

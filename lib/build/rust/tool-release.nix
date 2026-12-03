@@ -791,24 +791,29 @@ in {
     inherit (devShellSystemInputs) nativeBuildInputs;
   };
 
-  apps = {
-    default = {
-      type = "app";
-      program = "${wrappedNativeBinary}/bin/${toolName}";
+  apps = ((import ../../util/sdlc-parts.nix { inherit (hostPkgs) lib; }).mkVerbs {
+    who = resolvedShape.who;
+    apps = {
+      release = releaseApp;
+      bump = bumpApp;
+      regen = regenerateApp;
     };
-    release = releaseApp;
-    bump = bumpApp;
-    regenerate-cargo-nix = regenerateApp;
-    check-all = checkAllApp;
-    lock-platform = lockPlatformApp;
-  } // (
+    extraApps = {
+      default = {
+        type = "app";
+        program = "${wrappedNativeBinary}/bin/${toolName}";
+      };
+      check-all = checkAllApp;
+      lock-platform = lockPlatformApp;
+    } // (
     # Adapter verbs — one app per `gen` verb, auto-wired when substrate
     # supplies `gen`. Each `gen <verb>` runs on the current directory,
     # which (when the operator runs `nix run .#<verb>` from the
     # consumer's workspace) is the manifest root.
     if gen == null then {}
     else (import ./adapter-apps.nix { pkgs = hostPkgs; inherit gen; }).apps
-  );
+    );
+  }).apps;
 
   # `gen confirm --if-present` runs in `nix flake check`. Every consumer
   # gets a free CI gate that its committed `Cargo.gen.lock` (the slim

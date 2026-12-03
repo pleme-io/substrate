@@ -243,8 +243,9 @@ in {
     env = allDevEnvVars;
   };
 
-  apps = {
-    check-all = mkCheckAllApp;
-    regenerate = mkRegenerateApp;
-  };
+  apps = ((import ../../util/sdlc-parts.nix { inherit (pkgs) lib; }).mkVerbs {
+    who = "rust-library-workspace";
+    apps.regen = mkRegenerateApp;
+    extraApps.check-all = mkCheckAllApp;
+  }).apps;
 }

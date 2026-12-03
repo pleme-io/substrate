@@ -116,6 +116,8 @@
     systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
     eachSystem = f: nixpkgs.lib.genAttrs systems f;
 
+    sdlc = import ./lib/util/sdlc-parts.nix { inherit (nixpkgs) lib; };
+
     # ── gen, built from a PINNED SOURCE (no flake input → no cycle) ──
     #
     # `inputs.gen` was removed to break the substrate↔gen flake-input
@@ -752,6 +754,30 @@ EOF2
               binary = "${fixture}/bin/svc-fixture";
             };
           }
+        ) // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") (
+          (import ./lib/util/tests/eval-suite-checks.nix { inherit pkgs nixpkgs; root = self.outPath; }).checks
+          // {
+            sdlc-flake-module =
+              let
+                evaluated = inputs.flake-parts.lib.mkFlake
+                  { inputs = { inherit nixpkgs; inherit (inputs) flake-parts; self = { outPath = ./.; inputs = { inherit nixpkgs; }; }; }; }
+                  {
+                    systems = [ system ];
+                    imports = [ sdlc.flakeModule ];
+                    perSystem = { pkgs, ... }: {
+                      sdlc.apps.regen = { type = "app"; program = "${pkgs.hello}/bin/hello"; };
+                      sdlc.extraApps.check-all = { type = "app"; program = "${pkgs.hello}/bin/hello"; };
+                      sdlc.checks.test = pkgs.hello;
+                    };
+                  };
+                apps = evaluated.apps.${system};
+                ok = apps ? regen && apps ? regenerate && apps ? regenerate-cargo-nix && apps ? check-all
+                  && apps.regenerate.program == apps.regen.program
+                  && evaluated.checks.${system} ? test;
+              in
+              if ok then pkgs.runCommand "sdlc-flake-module" { } "echo 'flakeModules.sdlc: regen with its aliases, an extra app and a check' > $out"
+              else throw "sdlc-flake-module: flakeModules.sdlc did not emit regen, its aliases, the extra app and the check";
+          }
         ));
 
         # ── The subject set for nix-devshell-cargo-test.yml's own gate ────
@@ -1101,7 +1127,7 @@ EOF2
         #
         # Additive: no consumer reads `substrate.apps`, and adding the output
         # cannot change what any existing `packages`/`lib` consumer resolves.
-        apps = eachSystem (system: {
+        apps = eachSystem (system: (sdlc.mkVerbs { who = "substrate"; extraApps = {
           # Pushes through doca (oci-push) DIRECTLY rather than through
           # substrate's own mkImageReleaseApp, for a structural reason:
           # mkImageReleaseApp emits a `forge` invocation, and substrate resolves
@@ -1148,7 +1174,11 @@ EOF2
                   --tarball ${image}
               '');
             };
-        });
+        }; }).apps);
+
+        flakeModules.sdlc = sdlc.flakeModule;
+
+        sdlcPartsPath = ./lib/util/sdlc-parts.nix;
 
         packages = eachSystem (system: {
           gen = genFor system;

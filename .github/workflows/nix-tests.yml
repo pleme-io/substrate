@@ -100,13 +100,13 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: lockfile-loader-test.nix
-        run: nix-instantiate --eval --strict lib/build/estante/tests/lockfile-loader-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-lockfile-loader-test'
 
       - name: receipt-loader-test.nix
-        run: nix-instantiate --eval --strict lib/build/estante/tests/receipt-loader-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-receipt-loader-test'
 
       - name: mk-receipt-verifier-test.nix
-        run: nix-instantiate --eval --strict lib/build/estante/tests/mk-receipt-verifier-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-mk-receipt-verifier-test'
 
   rust-overrides:
     name: rust — crate-override + quirk-apply eval tests
@@ -127,13 +127,13 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: crate-override-compose-test.nix
-        run: nix-instantiate --eval --strict lib/build/rust/crate-override-compose-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-crate-override-compose-test'
 
       - name: quirk-apply-test.nix
-        run: nix-instantiate --eval --strict lib/build/rust/quirk-apply-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-quirk-apply-test'
 
       - name: darwin-test.nix (mkDarwinBuildInputs private-frameworks hook)
-        run: nix-instantiate --eval --strict lib/util/darwin-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-darwin-test'
 
       # ══ INV-4 — "No Import-from-Derivation" ═══════════════════════════
       #
@@ -255,7 +255,7 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: package-graph-test.nix
-        run: nix-instantiate --eval --strict lib/build/go/tests/package-graph-test.nix
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-file-package-graph-test'
 
   flake-checks:
     # Family B (see header): the five `{ lib }` + `asCheck pkgs` suites
@@ -496,22 +496,22 @@ jobs:
       # "Catalogued and running nowhere" is the precise defect this whole
       # workflow repairs; this makes it unable to recur silently.
       - name: eval-suites catalog covers every step
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "coverage"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suites-coverage'
 
       - name: types/tests.nix (79 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "types/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-types-tests'
 
       - name: types/assertion-tests.nix (47 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "types/assertion-tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-types-assertion-tests'
 
       - name: types/property-tests.nix — information flow (8 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "types/property-information-flow"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-types-property-information-flow'
 
       - name: types/property-tests.nix — convergence stages (10 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "types/property-convergence-stages"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-types-property-convergence-stages'
 
       - name: kube/tests.nix (57 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "kube/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-kube-tests'
 
   hm-util-suites:
     name: hm + util — eval suites
@@ -532,16 +532,16 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: hm/tests.nix (65 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "hm/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-hm-tests'
 
       - name: util/tests.nix (22 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "util/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-tests'
 
       # Wiring invariant: every provider that execs a forge push/image-release
       # must export DOCA_BIN. Seals a defect hand-fixed SEVEN times over two
       # days; the suite's own header carries the receipts.
       - name: util/forge-tool-env (8 assertions — DOCA_BIN at every forge-push provider)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "util/forge-tool-env"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-forge-tool-env'
 
   infra-suites:
     name: infra — eval suites
@@ -562,28 +562,28 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: infra/tests.nix (105 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-tests'
 
       - name: infra/tests/convergence-improvements-test.nix (26 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/convergence-improvements"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-convergence-improvements'
 
       - name: infra/tests/leptos-deploy-test.nix (30 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/leptos-deploy"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-leptos-deploy'
 
       - name: infra/tests/all-scaffolds-test.nix (26 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/all-scaffolds"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-all-scaffolds'
 
       - name: infra/tests/scaffold-test.nix (15 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/scaffold"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-scaffold'
 
       - name: infra/tests/scaffold-completeness-test.nix (32 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/scaffold-completeness"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-scaffold-completeness'
 
       - name: infra/tests/scaffold-snapshot-test.nix (12 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/scaffold-snapshot"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-scaffold-snapshot'
 
       - name: infra/tests/scaffold-compile-test.nix (52 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "infra/scaffold-compile"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-infra-scaffold-compile'
 
   build-suites:
     name: build — shared + nixos + rust + go eval suites
@@ -604,52 +604,58 @@ jobs:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: build/shared/dispatcher-coverage-test.nix (49 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/shared/dispatcher-coverage"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-shared-dispatcher-coverage'
 
       - name: build/shared/fleet-catalog-coverage-test.nix (103 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/shared/fleet-catalog-coverage"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-shared-fleet-catalog-coverage'
 
       - name: build/shared/quirk-applier-test.nix (19 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/shared/quirk-applier"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-shared-quirk-applier'
 
       - name: build/shared/typed-dispatcher-test.nix (8 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/shared/typed-dispatcher"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-shared-typed-dispatcher'
 
       - name: build/nixos/tests.nix (38 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/nixos/tests"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-nixos-tests'
 
       - name: build/rust/tests/spec-invariants-test.nix (11 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/spec-invariants"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-spec-invariants'
 
       - name: build/rust/tests/cargo-nix-tie-test.nix (20 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/cargo-nix-tie"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-cargo-nix-tie'
 
       - name: build/rust/tests/workspace-test-cache-test.nix (5 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/workspace-test-cache"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-workspace-test-cache'
 
       - name: build/rust/tests/rust-test-checks-test.nix (16 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/rust-test-checks"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-rust-test-checks'
 
       - name: build/rust/tests/rust-binary-test.nix (9 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/rust-binary"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-rust-binary'
+
+      - name: lib/util/tests/sdlc-parts-test.nix (8 assertions)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-sdlc-parts'
+
+      - name: checks.sdlc-flake-module (flakeModules.sdlc emits the verbs and their aliases)
+        run: nix build --no-link -L '.#checks.x86_64-linux.sdlc-flake-module'
 
       - name: util/gen-pin-gate.nix (cross-file pin distinctness)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "util/gen-pin"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-gen-pin'
 
       - name: build/go/tests/cgo-contract-test.nix (8 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/go/cgo-contract"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-cgo-contract'
 
       - name: build/go/tests/directive-test.nix (15 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/go/directive"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-directive'
 
       - name: build/go/tests/gsds-gen-coverage-test.nix (10 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/go/gsds-gen-coverage"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-gsds-gen-coverage'
 
       - name: build/go/tests/lockfile-delta-schema-test.nix (24 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/go/gen-lock-schema"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-gen-lock-schema'
 
       - name: build/go/tests/package-builder-ferrite-test.nix (16 assertions)
-        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/go/package-builder-ferrite"; }'
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-package-builder-ferrite'
 
   darwin-signature:
     name: darwin — build-time code signatures

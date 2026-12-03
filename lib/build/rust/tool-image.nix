@@ -259,25 +259,28 @@ in {
     inherit buildInputs;
   };
 
-  apps = {
-    default = {
+  apps = ((import ../../util/sdlc-parts.nix { inherit (hostPkgs) lib; }).mkVerbs {
+    who = "rust-tool-image/${toolName}";
+    extraApps.default = {
       type = "app";
       program = "${wrappedNative}/bin/${toolName}";
     };
 
     # Primary release app: pushes all architectures via forge image-release
     # Tags: {arch}-{git-short-sha} (immutable) + {arch}-latest (floating)
-    release = releaseApp;
-  }
+    apps = {
+      release = releaseApp;
+    }
   # The crate2nix regenerate app only applies to the crate2nix build path.
   # The gen path (genBuild) regenerates via `gen build .` instead.
-  // (if crate2nix != null then {
-    regenerate-cargo-nix = {
+    // (if crate2nix != null then {
+      regen = {
       type = "app";
       program = toString (hostPkgs.writeShellScript "${toolName}-regenerate-cargo-nix" ''
         set -euo pipefail
         ${crate2nix}/bin/crate2nix generate
       '');
-    };
-  } else {});
+      };
+    } else {});
+  }).apps;
 }

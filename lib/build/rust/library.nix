@@ -189,9 +189,17 @@ in {
   # `format!()` ban in `check-all` (CLIPPY_CONF_DIR → the substrate clippy.toml),
   # so the ban is enforced-by-construction, not clean-by-hand. A library that
   # commits its own clippy.toml with the entry is respected as-is.
-  apps = (import ../shared/cargo-release-app.nix {
-    inherit pkgs crate2nix;
-  }).mkCargoReleaseApps { inherit name; formatBan = true; };
+  apps =
+    let
+      a = (import ../shared/cargo-release-app.nix {
+        inherit pkgs crate2nix;
+      }).mkCargoReleaseApps { inherit name; formatBan = true; };
+    in
+    ((import ../../util/sdlc-parts.nix { inherit (pkgs) lib; }).mkVerbs {
+      who = "rust-library/${name}";
+      apps = { inherit (a) bump publish release; regen = a.regenerate; };
+      extraApps = { inherit (a) check-all; };
+    }).apps;
 
   # The only outputs `nix flake check` actually BUILDS. Without them the
   # command is an eval-only check that passes over an unbuilt crate.
