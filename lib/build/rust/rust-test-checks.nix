@@ -67,17 +67,19 @@ let
 
   available = pkgs: drv: !(drv ? meta) || lib.meta.availableOn pkgs.stdenv.hostPlatform drv;
 
-  inputsFor = pkgs: root: decl:
+  inputsIn = nativePkgs: hostPkgs: root: decl:
     let
       who = toString root;
       hits = lib.filter (n: table ? ${n}) (lockNames root);
       names = field: extra: lib.unique (lib.concatMap (n: table.${n}.${field} or [ ]) hits ++ extra);
-      pick = list: lib.filter (available pkgs) (map (resolve pkgs who) list);
+      pick = set: list: lib.filter (available set) (map (resolve set who) list);
     in
     {
-      nativeBuildInputs = pick (names "native" (defaultNative ++ decl."native-build-inputs" or [ ]));
-      buildInputs = pick (names "build" (decl."build-inputs" or [ ]));
+      nativeBuildInputs = pick nativePkgs (names "native" (defaultNative ++ decl."native-build-inputs" or [ ]));
+      buildInputs = pick hostPkgs (names "build" (decl."build-inputs" or [ ]));
     };
+
+  inputsFor = pkgs: inputsIn pkgs pkgs;
 
   offOf = root: decl:
     map
@@ -158,5 +160,5 @@ let
     '';
 in
 {
-  inherit table knownFields declOf inputsFor membersFor mkRustTestChecks mkRustTestGate gateOver;
+  inherit table knownFields asPath declOf inputsIn inputsFor membersFor mkRustTestChecks mkRustTestGate gateOver;
 }

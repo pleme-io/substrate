@@ -250,6 +250,10 @@ let
       min = 16;
       verdict = fromPassedTotal (import ../build/rust/tests/rust-test-checks-test.nix);
     };
+    "build/rust/rust-binary" = {
+      min = 9;
+      verdict = fromPassedTotal (import ../build/rust/tests/rust-binary-test.nix);
+    };
     "build/rust/cargo-nix-tie" = {
       min = 20;
       verdict = fromPassedTotal (import ../build/rust/tests/cargo-nix-tie-test.nix);

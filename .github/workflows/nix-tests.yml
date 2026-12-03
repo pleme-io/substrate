@@ -630,6 +630,9 @@ jobs:
       - name: build/rust/tests/rust-test-checks-test.nix (16 assertions)
         run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/rust-test-checks"; }'
 
+      - name: build/rust/tests/rust-binary-test.nix (9 assertions)
+        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/rust-binary"; }'
+
       - name: util/gen-pin-gate.nix (cross-file pin distinctness)
         run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "util/gen-pin"; }'
 

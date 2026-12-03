@@ -201,6 +201,17 @@ on:
           Default false: every existing caller behaves exactly as before. The
           workflow still declares `contents: write` because the default mode
           needs it, so the caller must still grant it.
+      builder:
+        description: >-
+          nix (default since 2026-12-03): each linux leg is built by nix on the
+          route's runners (plo), through pleme-io/actions/nix-rust-binary and
+          substrate's rustBinaryPath: static musl, or glibc for a GUI crate,
+          the same verdict substrate's rust builders reach. Nothing compiles
+          outside the nix store, and the darwin legs are left out because no
+          darwin builder serves the route. cargo: the runner-side rustup
+          cargo build on each matrix os, as before.
+        type: string
+        default: "nix"
       token-source:
         description: 'Where each job takes its GitHub token (pleme-io/actions/github-token): app (default) is the short-lived installation token the self-hosted runner host mints from the fleet App, absent on hosted runners, where GITHUB_TOKEN is presented instead; pat presents BOT_PAT; none presents nothing.'
         type: string
@@ -265,8 +276,8 @@ jobs:
           || (inputs.linux-libc == 'musl'
           && '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-musl","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]'
           || '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-gnu","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]')) }}
-        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"os":"macos-latest"},{"os":"macos-15"},{"os":"macos-14"},{"os":"macos-13"}]') }}
-    runs-on: ${{ matrix.os }}
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && inputs.builder == 'cargo' && '[]' || '[{"os":"macos-latest"},{"os":"macos-15"},{"os":"macos-14"},{"os":"macos-13"}]') }}
+    runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.os }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -305,27 +316,28 @@ jobs:
           fi
 
       - name: Install Rust toolchain
+        if: inputs.builder == 'cargo'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
       - name: Install cross-compiler (linux aarch64 only)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        if: inputs.builder == 'cargo' && matrix.target == 'aarch64-unknown-linux-gnu'
         run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
 
       - name: Configure cross-linker
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        if: inputs.builder == 'cargo' && matrix.target == 'aarch64-unknown-linux-gnu'
         run: echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
 
       # musl legs. A C toolchain is required rather than optional: crates with
       # C or asm in them (ring, via rustls) compile a real object file for the
       # target, so a rust-only musl target is not enough.
       - name: Install musl toolchain (x86_64)
-        if: matrix.target == 'x86_64-unknown-linux-musl'
+        if: inputs.builder == 'cargo' && matrix.target == 'x86_64-unknown-linux-musl'
         run: sudo apt-get update && sudo apt-get install -y musl-tools musl-dev
 
       - name: Install musl cross toolchain (aarch64)
-        if: matrix.target == 'aarch64-unknown-linux-musl'
+        if: inputs.builder == 'cargo' && matrix.target == 'aarch64-unknown-linux-musl'
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu musl-tools musl-dev
@@ -338,12 +350,25 @@ jobs:
       # legs and only when system-deps is non-empty. macOS uses the
       # Metal SDK and needs nothing here.
       - name: Install system deps (ubuntu only)
-        if: runner.os == 'Linux' && inputs.system-deps != ''
+        if: inputs.builder == 'cargo' && runner.os == 'Linux' && inputs.system-deps != ''
         run: |
           sudo apt-get update
           sudo apt-get install -y ${{ inputs.system-deps }}
 
+      - name: Build + stage (nix)
+        if: inputs.builder == 'nix'
+        uses: pleme-io/actions/nix-rust-binary@main
+        with:
+          binary-name: ${{ inputs.binary-name }}
+          package: ${{ inputs.package }}
+          target: ${{ matrix.target }}
+          suffix: ${{ matrix.suffix }}
+          features: ${{ matrix.features == null && inputs.features || matrix.features }}
+          no-default-features: ${{ matrix.no-default-features == null && inputs.no-default-features || matrix.no-default-features }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
       - name: Build + stage
+        if: inputs.builder == 'cargo'
         uses: pleme-io/actions/rust-cross-build@main
         env:
           # ★ THE THIRD HALF, and it is not optional when private git deps are
@@ -486,7 +511,7 @@ jobs:
           CATEGORIES: ${{ inputs.desktop-categories }}
         run: |
           set -euo pipefail
-          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          if command -v nix >/dev/null; then PATH="$(nix build --no-link --print-out-paths nixpkgs#librsvg.out)/bin:$PATH"; else sudo apt-get update && sudo apt-get install -y librsvg2-bin; fi
 
           pkg="${EXE}-pkg"
           mkdir -p "$pkg"
@@ -629,7 +654,7 @@ jobs:
     # after which every private repo's release path failed INSTANTLY with
     # zero steps — which reads as "autobump/autorelease is broken" rather
     # than "billing blocked". Public callers keep the exact label they had.
-    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-22.04' }}
+    runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-22.04') }}
     steps:
       # Artifact-only mode skips the dedicated baseline upload and reads the
       # same file from the leg's own upload. Both artifacts extract the binary
@@ -644,7 +669,7 @@ jobs:
       - name: Report what the binary requires
         run: |
           chmod +x "${{ inputs.binary-name }}-linux-x86_64"
-          file "${{ inputs.binary-name }}-linux-x86_64"
+          file "${{ inputs.binary-name }}-linux-x86_64" || true
           echo "glibc versions required:"
           objdump -T "${{ inputs.binary-name }}-linux-x86_64" 2>/dev/null \
             | grep -oE 'GLIBC_[0-9.]+' | sort -Vu || echo "  none (static)"

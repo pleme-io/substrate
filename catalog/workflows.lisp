@@ -190,7 +190,7 @@
   ; matrix-include, linux-libc and BOT_PAT were already in the workflow and
   ; missing here; added with artifact-only (2026-09-19). artifact-name is set
   ; only in artifact-only mode and is empty otherwise.
-  :inputs    (runner binary-name package features no-default-features matrix-include system-deps app-bundle app-name bundle-id icon-svg desktop-categories min-system-version linux-libc artifact-only token-source)
+  :inputs    (runner binary-name package features no-default-features matrix-include system-deps app-bundle app-name bundle-id icon-svg desktop-categories min-system-version linux-libc artifact-only builder token-source)
   :outputs   (artifact-name)
   :secrets   (BOT_PAT)
   :consumers 7)
@@ -710,7 +710,7 @@
 (defworkflow rust-release
   :file      "rust-release.yml"
   :pattern   rust
-  :inputs    (runner crateName publishCrate bumpType runOnTag)
+  :inputs    (runner crateName publishCrate bumpType builder runOnTag)
   :outputs   ()
   :secrets   (CRATES_API_TOKEN)
   :consumers 0)

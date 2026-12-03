@@ -47,6 +47,10 @@ on:
         description: "Optional: when run via workflow_dispatch on main, bump version (major|minor|patch). Empty = no bump."
         type: string
         default: ""
+      builder:
+        description: "nix (default since 2026-12-03): each linux leg is built by nix on the route's runners (plo) through pleme-io/actions/nix-rust-binary and substrate's rustBinaryPath, and the darwin legs are left out because no darwin builder serves the route. cargo: the runner-side cargo build on each matrix runner, as before."
+        type: string
+        default: "nix"
       runOnTag:
         description: "Only create a GitHub release when ref is a tag (default true)"
         type: boolean
@@ -59,11 +63,11 @@ on:
 jobs:
   build:
     name: ${{ matrix.slug }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && inputs.builder == 'cargo' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
         include:
           - slug: darwin-arm64
             # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
@@ -84,11 +88,22 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
+        if: inputs.builder == 'cargo'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_target }}
 
+      - name: Build release binary (nix)
+        if: inputs.builder == 'nix'
+        uses: pleme-io/actions/nix-rust-binary@main
+        with:
+          binary-name: ${{ inputs.crateName }}
+          target: ${{ matrix.rust_target }}
+          suffix: ${{ matrix.slug }}
+          directory: .
+
       - name: Build release binary
+        if: inputs.builder == 'cargo'
         env:
           CRATE: ${{ inputs.crateName }}
           TARGET: ${{ matrix.rust_target }}

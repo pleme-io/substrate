@@ -983,6 +983,7 @@ EOF2
         testEnvPath = ./lib/util/test-env.nix;
 
         rustTestGatePath = ./lib/util/rust-test-gate.nix;
+        rustBinaryPath = ./lib/util/rust-binary.nix;
 
         # Standalone import paths for consumer flakes
         rustToolReleaseFlakeBuilder = ./lib/build/rust/tool-release-flake.nix;
