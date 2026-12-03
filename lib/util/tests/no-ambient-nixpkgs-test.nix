@@ -1,4 +1,4 @@
-{ lib, root, exports, system }:
+{ lib, root, exports, system, nixpkgs ? null }:
 
 let
   testHelpers = import ../test-helpers.nix { inherit lib; };
@@ -31,7 +31,8 @@ let
     in testHelpers.mkTest "no-ambient-read ${rel path}" (hits == [ ])
       "reads the ambient environment; the caller passes the pinned value instead:\n    ${lib.concatStringsSep "\n    " hits}";
 
-  pool = { inherit lib system; devshell = "default"; };
+  pool = { inherit lib system; devshell = "default"; }
+    // lib.optionalAttrs (nixpkgs != null) { inherit nixpkgs; root = root + "/lib/util/tests/fixtures/selftest-crate"; };
   inert = { strict = false; };
 
   force = r: if builtins.isAttrs r then lib.all (v: builtins.seq v true) (builtins.attrValues r) else builtins.deepSeq r true;

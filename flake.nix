@@ -486,6 +486,7 @@ EOF2
               inherit system;
               root = ./.;
               exports = self;
+              inherit nixpkgs;
             }).asCheck pkgs;
 
           # ── lib/duckdb.nix: tuned duckdb, settings carried by -init ────
