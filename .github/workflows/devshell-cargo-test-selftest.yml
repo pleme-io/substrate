@@ -73,6 +73,11 @@ name: devshell-cargo-test-selftest
 
 on:
   workflow_dispatch:
+    inputs:
+      cargo:
+        description: "Also run the runner-side `cargo test` evidence job, the leg nix-devshell-cargo-test runs only when its cargo-test input is on."
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -81,6 +86,9 @@ on:
       - ".github/workflows/devshell-cargo-test-selftest.yml"
       - "lib/util/devshell-preflight.nix"
       - "lib/util/tests/fixtures/selftest-crate/**"
+      - "lib/util/rust-test-gate.nix"
+      - "lib/build/rust/rust-test-checks.nix"
+      - "lib/build/rust/workspace-test-cache.nix"
   pull_request:
     paths:
       - ".github/workflows/nix-devshell-cargo-test.yml"
@@ -88,6 +96,9 @@ on:
       - ".github/workflows/devshell-cargo-test-selftest.yml"
       - "lib/util/devshell-preflight.nix"
       - "lib/util/tests/fixtures/selftest-crate/**"
+      - "lib/util/rust-test-gate.nix"
+      - "lib/build/rust/rust-test-checks.nix"
+      - "lib/build/rust/workspace-test-cache.nix"
 
 permissions:
   contents: read
@@ -109,11 +120,13 @@ jobs:
       # a "success" would mean nothing.
       manifest-path: lib/util/tests/fixtures/selftest-crate/Cargo.toml
       test-args: ""
+      nix-tests-min-passed: "1"
     secrets: inherit
 
   # ── GREEN-EVIDENCE: the tests did not merely "not fail", they RAN ─────
   green_evidence:
     name: supported devShell -> cargo reports tests executed
+    if: inputs.cargo
     runs-on: ubuntu-24.04
     steps:
       - id: token
@@ -140,6 +153,49 @@ jobs:
           echo "$out"
           echo "$out" | grep -q "test result: ok. 1 passed" \
             || { echo "::error::no evidence any test EXECUTED in the devShell"; exit 1; }
+
+  nix_evidence:
+    name: per-crate nix checks from this checkout -> 1 test passed
+    runs-on: ubuntu-24.04
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ vars.TOKEN_SOURCE || 'app' }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: actions/checkout@v4
+      - uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          substrate: ${{ github.workspace }}
+          directory: lib/util/tests/fixtures/selftest-crate
+          flake-checks: "false"
+          min-passed: "1"
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
+  nix_red:
+    name: per-crate nix checks refuse fewer tests than min-passed
+    runs-on: ubuntu-24.04
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ vars.TOKEN_SOURCE || 'app' }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: actions/checkout@v4
+      - id: gate
+        continue-on-error: true
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          substrate: ${{ github.workspace }}
+          directory: lib/util/tests/fixtures/selftest-crate
+          flake-checks: "false"
+          min-passed: "2"
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+      - name: The gate must have failed
+        if: steps.gate.outcome != 'failure'
+        run: |
+          echo "::error::the nix test gate passed a fixture with 1 test against min-passed 2"
+          exit 1
 
   # ── RED: the gate fails, loudly and actionably, on a broken subject ────
   red:
@@ -188,7 +244,7 @@ jobs:
   # masquerade as a pass — `success()` alone treats `skipped` as non-failure.
   verdict:
     name: both directions observed
-    needs: [green, green_evidence, red]
+    needs: [green, green_evidence, nix_evidence, nix_red, red]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -196,7 +252,11 @@ jobs:
         run: |
           echo "green=${{ needs.green.result }}"
           echo "green_evidence=${{ needs.green_evidence.result }}"
+          echo "nix_evidence=${{ needs.nix_evidence.result }}"
+          echo "nix_red=${{ needs.nix_red.result }}"
           echo "red=${{ needs.red.result }}"
           [ "${{ needs.green.result }}" = "success" ] || exit 1
-          [ "${{ needs.green_evidence.result }}" = "success" ] || exit 1
+          [ "${{ needs.green_evidence.result }}" = "success" ] || [ "${{ needs.green_evidence.result }}" = "skipped" ] || exit 1
+          [ "${{ needs.nix_evidence.result }}" = "success" ] || exit 1
+          [ "${{ needs.nix_red.result }}" = "success" ] || exit 1
           [ "${{ needs.red.result }}" = "success" ] || exit 1

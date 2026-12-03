@@ -1,0 +1,9 @@
+version = 3
+
+[[package]]
+name = "openssl-sys"
+version = "0.9.100"
+
+[[package]]
+name = "rt-single"
+version = "0.1.0"

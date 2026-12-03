@@ -627,6 +627,9 @@ jobs:
       - name: build/rust/tests/workspace-test-cache-test.nix (5 assertions)
         run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/workspace-test-cache"; }'
 
+      - name: build/rust/tests/rust-test-checks-test.nix (15 assertions)
+        run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "build/rust/rust-test-checks"; }'
+
       - name: util/gen-pin-gate.nix (cross-file pin distinctness)
         run: nix-instantiate --eval --strict --expr 'import ./lib/util/eval-suites.nix { only = "util/gen-pin"; }'
 

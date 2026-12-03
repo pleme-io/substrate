@@ -22,7 +22,7 @@
 (defworkflow cargo-auto-release
   :file      "cargo-auto-release.yml"
   :pattern   rust-workspace
-  :inputs    (use-bot-pat bump-type semver-check crate-path source-paths add-paths no-verify regenerate-cargo-nix runner token-source)
+  :inputs    (use-bot-pat bump-type semver-check nix-tests nix-tests-min-passed crate-path source-paths add-paths no-verify regenerate-cargo-nix runner token-source)
   :outputs   ()
   :secrets   (CRATES_API_TOKEN BOT_PAT)
   :consumers 362)
@@ -75,7 +75,7 @@
 (defworkflow rust-auto-release
   :file      "rust-auto-release.yml"
   :pattern   rust
-  :inputs    (bump-type source-paths add-paths release-ref-mode rename-prefix ride-budget-minutes no-verify runner require-tests require-tests-waiver test-granularity test-devshell test-args token-source)
+  :inputs    (bump-type source-paths add-paths release-ref-mode rename-prefix ride-budget-minutes no-verify runner require-tests require-tests-waiver test-granularity test-devshell test-runner test-args token-source)
   :outputs   ()
   :secrets   (CRATES_API_TOKEN BOT_PAT)
   :consumers 51)
@@ -139,7 +139,7 @@
 (defworkflow cargo-ci
   :file      "cargo-ci.yml"
   :pattern   rust-workspace
-  :inputs    (runner test-runner flake-args devshell manifest-path test-args build-targets fmt-check devshell-args token-source cargo-test closure-artifact flake-check-shards flake-check-plan flake-check-heavy-weight)
+  :inputs    (runner test-runner flake-args devshell manifest-path test-args build-targets fmt-check devshell-args token-source cargo-test nix-tests nix-tests-min-passed closure-artifact flake-check-shards flake-check-plan flake-check-heavy-weight)
   :outputs   ()
   :secrets   ()
   :consumers 24)
@@ -155,7 +155,7 @@
 (defworkflow cargo-publish-each-member-auto-release
   :file      "cargo-publish-each-member-auto-release.yml"
   :pattern   rust-workspace
-  :inputs    (runner bump-type dry-run no-verify skip-when-no-source-changes publish-from-private token-source)
+  :inputs    (runner bump-type nix-tests nix-tests-min-passed dry-run no-verify skip-when-no-source-changes publish-from-private token-source)
   :outputs   ()
   :secrets   (CRATES_API_TOKEN BOT_PAT)
   :consumers 14)
@@ -163,7 +163,7 @@
 (defworkflow cargo-gate-ci
   :file      "cargo-gate-ci.yml"
   :pattern   rust-workspace
-  :inputs    (os-matrix fmt-args test-args clippy-advisory run-fmt rust-toolchain token-source)
+  :inputs    (os-matrix fmt-args test-args clippy-advisory run-fmt cargo-steps nix-tests nix-tests-min-passed rust-toolchain token-source)
   :outputs   ()
   :secrets   ()
   :consumers 13)
@@ -334,7 +334,7 @@
 (defworkflow crypto-rng-gate
   :file      "crypto-rng-gate.yml"
   :pattern   gate
-  :inputs    (clippy-args runner)
+  :inputs    (clippy-args cargo-clippy runner)
   :outputs   ()
   :secrets   ()
   :consumers 1)
@@ -350,7 +350,7 @@
 (defworkflow nix-devshell-cargo-test
   :file      "nix-devshell-cargo-test.yml"
   :pattern   nix
-  :inputs    (token-source runner devshell test-args fmt-check manifest-path devshell-args)
+  :inputs    (token-source runner devshell test-args fmt-check manifest-path cargo-test nix-tests nix-tests-min-passed devshell-args)
   :outputs   ()
   :secrets   ()
   :consumers 2)

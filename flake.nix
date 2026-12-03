@@ -981,6 +981,8 @@ EOF2
         # for why this is not a `run:` block and not a .tlisp.
         testEnvPath = ./lib/util/test-env.nix;
 
+        rustTestGatePath = ./lib/util/rust-test-gate.nix;
+
         # Standalone import paths for consumer flakes
         rustToolReleaseFlakeBuilder = ./lib/build/rust/tool-release-flake.nix;
         rustToolImageFlakeBuilder = ./lib/build/rust/tool-image-flake.nix;

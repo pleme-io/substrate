@@ -76,7 +76,7 @@ let
   # `cargo` — `null` (the default: no runner requested) or the
   # `tests.cargo` declaration workspace-tests.nix validates. Presence is the
   # opt-in; its contents are that file's business, not this one's.
-  knownFields = [ "enable" "reason" "cargo" ];
+  knownFields = [ "enable" "reason" "cargo" "perCrate" ];
 in
 rec {
   # The default: tests are ON wherever substrate can run them.
@@ -84,6 +84,7 @@ rec {
     enable = true;
     reason = null;
     cargo = null;
+    perCrate = { enable = true; };
   };
 
   # Validate + fill a consumer's `tests = { … }` declaration.
@@ -111,6 +112,10 @@ rec {
         cargo-vendored runner's declaration, `{ }` for its defaults) or
         absent, got ${builtins.typeOf merged.cargo}.
       ''
+      else if !(builtins.isAttrs merged.perCrate) || !(builtins.isBool (merged.perCrate.enable or true))
+      then throw "substrate/rust: ${who} — `tests.perCrate` must be an attrset { enable = <bool>; reason = \"<why>\"; }, got ${builtins.typeOf merged.perCrate}."
+      else if !(merged.perCrate.enable or true) && (merged.perCrate.reason or "") == ""
+      then throw "substrate/rust: ${who} — `tests.perCrate.enable = false` requires a typed `tests.perCrate.reason`: the per-crate rust-test checks are the only tests the lockfile path runs by default."
       else if !merged.enable && (merged.reason == null || merged.reason == "")
       then throw ''
         substrate/rust: ${who} — `tests.enable = false` requires a typed
@@ -180,6 +185,7 @@ rec {
     buildDrv,
     mkTests,
     mkCargoTests ? null,
+    mkPerCrate ? null,
     extra ? { },
   }:
     let
@@ -199,6 +205,7 @@ rec {
     in
       { build = buildDrv; }
       // (if d.enable && avail.ok then { tests = testsDrv; } else { })
+      // (if d.enable && runner == "lockfile" && (d.perCrate.enable or true) && mkPerCrate != null then mkPerCrate d.perCrate else { })
       // extra;
 
   # Human-readable statement of what a given (decl, mode) pair yields.

@@ -69,6 +69,21 @@ on:
         required: false
         type: boolean
         default: true
+      cargo-steps:
+        description: "Run `cargo test` and `cargo clippy` on the runner with a rustup toolchain. Default false since 2026-12-03: the tests run as nix checks (nix-tests) and nothing compiles outside the nix store. `cargo fmt` reads source only and stays under run-fmt."
+        required: false
+        type: boolean
+        default: false
+      nix-tests:
+        description: "Run the tests as nix checks through pleme-io/actions/nix-rust-tests: substrate's per-crate checks over the checkout. Default true."
+        required: false
+        type: boolean
+        default: true
+      nix-tests-min-passed:
+        description: "The fewest tests nix-tests must see pass. 0 accepts a crate with no tests, as `cargo test` did."
+        required: false
+        type: string
+        default: "0"
       rust-toolchain:
         description: "Toolchain channel (stable / nightly / 1.89.0)"
         required: false
@@ -109,14 +124,22 @@ jobs:
       - uses: pleme-io/actions/rust-gate@main
         with:
           run-fmt: ${{ inputs.run-fmt }}
-          run-clippy: ${{ !inputs.clippy-advisory }}
-          run-test: "true"
+          run-clippy: ${{ inputs.cargo-steps && !inputs.clippy-advisory }}
+          run-test: ${{ inputs.cargo-steps }}
           fmt-args: ${{ inputs.fmt-args }}
           test-args: ${{ inputs.test-args }}
           rust-toolchain: ${{ inputs.rust-toolchain }}
 
+      - name: Rust tests as nix checks
+        if: inputs.nix-tests
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          flake-checks: "false"
+          min-passed: ${{ inputs.nix-tests-min-passed }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
       - name: cargo clippy (advisory)
-        if: inputs.clippy-advisory
+        if: inputs.cargo-steps && inputs.clippy-advisory
         continue-on-error: true
         uses: pleme-io/actions/rust-gate@main
         with:

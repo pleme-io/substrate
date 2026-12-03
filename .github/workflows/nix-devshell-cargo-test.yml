@@ -82,6 +82,18 @@ on:
         required: false
         type: string
         default: ""
+      cargo-test:
+        description: "Run `cargo test` inside the devShell on the runner. Default false: the tests run as nix checks (nix-tests), so they compile in the nix store and nowhere else. true is the runner-side leg this workflow ran before 2026-12-03."
+        type: boolean
+        default: false
+      nix-tests:
+        description: "Run the tests as nix checks through pleme-io/actions/nix-rust-tests: the flake's own rust-test-* checks, else substrate's per-crate checks over the checkout. Default true."
+        type: boolean
+        default: true
+      nix-tests-min-passed:
+        description: "The fewest tests nix-tests must see pass. 0 accepts a crate with no tests, as `cargo test` did."
+        type: string
+        default: "0"
       devshell-args:
         description: >-
           Extra arguments passed to `nix develop` itself (NOT to `cargo
@@ -220,7 +232,16 @@ jobs:
           nix develop ${{ inputs.devshell-args }} ".#${{ inputs.devshell }}"
           -c cargo fmt --all ${{ inputs.manifest-path != '' && format('--manifest-path {0}', inputs.manifest-path) || '' }} -- --check
 
+      - name: Rust tests as nix checks
+        if: ${{ inputs.nix-tests }}
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          directory: ${{ inputs.manifest-path != '' && format('{0}/..', inputs.manifest-path) || '' }}
+          min-passed: ${{ inputs.nix-tests-min-passed }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
       - name: cargo test (inside .#${{ inputs.devshell }})
+        if: ${{ inputs.cargo-test }}
         env:
           # Forces cargo to shell out to the real git binary (which honors
           # the url.insteadOf rewrite above) instead of its bundled libgit2

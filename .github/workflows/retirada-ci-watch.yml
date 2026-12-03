@@ -59,11 +59,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pleme-io/actions/nix-setup@main
         if: runner.environment == 'github-hosted'
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "${{ inputs.source-dir }} -> target"
-          shared-key: retirada-ci-watch
-      - run: nix shell nixpkgs#cargo nixpkgs#rustc nixpkgs#gcc -c cargo build --release --features watch-cli --bin retirada-ci-watch
+      - run: nix build --impure -o result-retirada-ci-watch --expr 'let pkgs = import (builtins.getFlake "github:pleme-io/substrate").inputs.nixpkgs { system = builtins.currentSystem; }; in pkgs.rustPlatform.buildRustPackage { pname = "retirada-ci-watch"; version = "0"; src = ./.; cargoLock.lockFile = ./Cargo.lock; cargoLock.allowBuiltinFetchGit = true; buildFeatures = [ "watch-cli" ]; cargoBuildFlags = [ "--bin" "retirada-ci-watch" ]; doCheck = false; }'
         working-directory: ${{ inputs.source-dir }}
       - name: Watch for starved jobs
         working-directory: ${{ inputs.source-dir }}
@@ -71,7 +67,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_LOG: info
         run: >-
-          ./target/release/retirada-ci-watch
+          ./result-retirada-ci-watch/bin/retirada-ci-watch
           --repo ${{ inputs.watch-repo }} --workflow ${{ inputs.watch-workflow }}
           --loop-for-secs ${{ inputs.loop-for-secs }}
           --poll-interval-secs ${{ inputs.poll-interval-secs }}

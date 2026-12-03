@@ -26,6 +26,10 @@ on:
         type: string
         required: false
         default: "--all-features --all-targets"
+      cargo-clippy:
+        description: "Run the gate: `cargo clippy` on the runner, which compiles the crate outside the nix store. Default false since 2026-12-03 (no pleme-io pipeline builds Rust outside nix); true runs it as before."
+        type: boolean
+        default: false
       runner:
         description: "Runner label. Empty routes by caller visibility: a private caller to vars.PRIVATE_BUILDER_RUNNER or pleme-private, a trusted public caller to vars.RUNNER_PUBLIC_DEFAULT or pleme-public-org, a fork head to ubuntu-latest."
         type: string
@@ -34,6 +38,7 @@ on:
 jobs:
   gate:
     name: crypto-rng-ban (clippy)
+    if: inputs.cargo-clippy
     runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       - uses: actions/checkout@v4

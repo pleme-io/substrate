@@ -47,6 +47,16 @@ on:
         type: boolean
         required: false
         default: false
+      nix-tests:
+        description: "Gate the release on the tests, built as nix checks through pleme-io/actions/nix-rust-tests: the flake's own rust-test-* checks, else substrate's per-crate checks over the checkout. A red test stops the release before it tags. Default true since 2026-12-03."
+        type: boolean
+        required: false
+        default: true
+      nix-tests-min-passed:
+        description: "The fewest tests the gate must see pass. 0 accepts a crate with no tests."
+        type: string
+        required: false
+        default: "0"
       crate-path:
         description: >-
           Directory containing the crate's Cargo.toml, relative to the repo
@@ -217,6 +227,14 @@ jobs:
         with:
           bot-pat: ${{ steps.token.outputs.pat }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Test gate (nix checks)
+        if: inputs.nix-tests
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          directory: ${{ inputs.crate-path == '.' && '' || inputs.crate-path }}
+          min-passed: ${{ inputs.nix-tests-min-passed }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - if: inputs.semver-check
         uses: pleme-io/actions/semver-check@main

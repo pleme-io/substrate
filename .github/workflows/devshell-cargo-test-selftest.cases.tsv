@@ -79,4 +79,9 @@
 # verdict, on every one of the three triggers. If this row ever needs a sibling,
 # a condition was added to this workflow and the sibling is the proof it was
 # added deliberately.
-every-trigger-runs-both-directions	always()=true	green,green_evidence,red,verdict
+# Since 2026-12-03 the tests run as nix checks by default: nix_evidence builds
+# the per-crate checks from this checkout and nix_red proves the gate refuses
+# a run below min-passed. green_evidence, the runner-side cargo leg, runs only
+# on a dispatch that sets the cargo input.
+every-trigger-runs-both-directions	always()=true;inputs.cargo=false	green,nix_evidence,nix_red,red,verdict	green_evidence
+dispatch-with-cargo-runs-the-cargo-leg	always()=true;inputs.cargo=true	green,green_evidence,nix_evidence,nix_red,red,verdict	

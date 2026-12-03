@@ -189,9 +189,17 @@ on:
         type: string
         default: 'app'
       cargo-test:
-        description: 'Run the cargo-test job. false skips it, for a caller that accepts other evidence of the suite, such as a proof of a local run of the same tree.'
+        description: 'Run `cargo test` in the devShell on the runner. Default false since 2026-12-03: the tests run as nix checks (nix-tests), compiled in the nix store and nowhere else. true is the runner-side leg this workflow ran before.'
+        type: boolean
+        default: false
+      nix-tests:
+        description: 'Run the tests as nix checks in the flake-check job through pleme-io/actions/nix-rust-tests: the flake''s own rust-test-* checks, else substrate''s per-crate checks over the checkout. Default true.'
         type: boolean
         default: true
+      nix-tests-min-passed:
+        description: 'The fewest tests nix-tests must see pass. 0 accepts a crate with no tests, as `cargo test` did.'
+        type: string
+        default: '0'
       closure-artifact:
         description: 'Name of an artifact of this run holding a nix binary cache (file://) and an out-path file, imported into the store before flake-check builds, so a closure another job built is a store hit. Empty imports nothing; a missing artifact or a refused import leaves the build as it was.'
         type: string
@@ -374,6 +382,14 @@ jobs:
           # 404s with this wired, the github-token step's source is the thing to check.
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
+      - name: Rust tests as nix checks
+        if: ${{ inputs.nix-tests && matrix.shard.index == 1 }}
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          directory: ${{ inputs.manifest-path != '' && format('{0}/..', inputs.manifest-path) || '' }}
+          min-passed: ${{ inputs.nix-tests-min-passed }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
       - name: nix build ${{ inputs.build-targets }}
         if: ${{ inputs.build-targets != '' && matrix.shard.index == 1 }}
         env:
@@ -405,7 +421,7 @@ jobs:
            }'
 
   cargo-test:
-    if: ${{ inputs.cargo-test }}
+    if: ${{ inputs.cargo-test || inputs.fmt-check }}
     # Composes substrate's existing devShell test workflow rather than
     # re-inlining `nix develop -c cargo test` here (Operating Principle #1:
     # extend the near-miss, never re-implement it). That workflow already
@@ -418,6 +434,8 @@ jobs:
       test-args: ${{ inputs.test-args }}
       fmt-check: ${{ inputs.fmt-check }}
       devshell-args: ${{ inputs.devshell-args }}
+      cargo-test: ${{ inputs.cargo-test }}
+      nix-tests: false
       token-source: ${{ inputs.token-source }}
       runner: ${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}
     secrets: inherit

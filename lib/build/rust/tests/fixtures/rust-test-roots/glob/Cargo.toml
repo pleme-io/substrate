@@ -1,0 +1,14 @@
+[package]
+name = "rt-root"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+members = ["crates/*"]
+exclude = ["crates/skipped"]
+
+[workspace.metadata.substrate.tests]
+off = [{ member = "crates/b", reason = "fixture: a member turned off with its reason" }]
+
+[dependencies]
+rt-a = { path = "crates/a" }

@@ -1,0 +1,62 @@
+let
+  pkgs = import <nixpkgs> { system = "x86_64-linux"; };
+  lib = pkgs.lib;
+  cache = import ../workspace-test-cache.nix { inherit lib; };
+  rt = import ../rust-test-checks.nix { inherit lib; };
+  tc = import ../test-check.nix { inherit lib; };
+  single = ./fixtures/rust-test-roots/single;
+  glob = ./fixtures/rust-test-roots/glob;
+  singleInputs = rt.inputsFor pkgs single (rt.declOf single);
+  singleChecks = (rt.mkRustTestChecks pkgs { root = single; }).checks;
+  globChecks = (rt.mkRustTestChecks pkgs { root = glob; }).checks;
+  surfaceOf = decl: tc.surface {
+    who = "fixture";
+    inherit decl;
+    mode = "lockfile";
+    buildDrv = pkgs.hello;
+    mkTests = _: throw "unavailable";
+    mkPerCrate = _: { rust-test-x = pkgs.hello; };
+  };
+  refused = v: !(builtins.tryEval (builtins.deepSeq v v)).success;
+
+  assertions = [
+    { label = "a single package is the member \".\"";
+      pred = cache.membersOf single == [ "." ]; }
+    { label = "a root package's check is named for its package";
+      pred = lib.attrNames singleChecks == [ "rust-test-rt-single" ]; }
+    { label = "a members glob expands, and exclude removes a match";
+      pred = cache.membersOf glob == [ "." "crates/a" "crates/b" ]; }
+    { label = "a member turned off with a reason has no check";
+      pred = lib.attrNames globChecks == [ "rust-test-a" "rust-test-rt-root" ]; }
+    { label = "a root package's closure reaches its path dependency";
+      pred = cache.closureOf glob "." == [ "." "crates/a" ]; }
+    { label = "openssl-sys in the lock brings pkg-config and openssl";
+      pred = lib.elem pkgs.pkg-config singleInputs.nativeBuildInputs && lib.elem pkgs.openssl singleInputs.buildInputs; }
+    { label = "metadata.substrate.tests native-build-inputs are added";
+      pred = lib.elem pkgs.protobuf singleInputs.nativeBuildInputs; }
+    { label = "git is a default native input";
+      pred = lib.elem pkgs.git singleInputs.nativeBuildInputs; }
+    { label = "a member off without a reason is refused";
+      pred = refused (rt.membersFor glob { off = [ { member = "crates/b"; } ]; }); }
+    { label = "the lockfile path emits the per-crate checks by default";
+      pred = lib.attrNames (surfaceOf { }) == [ "build" "rust-test-x" ]; }
+    { label = "perCrate off with a reason drops them";
+      pred = lib.attrNames (surfaceOf { perCrate = { enable = false; reason = "fixture"; }; }) == [ "build" ]; }
+    { label = "perCrate off without a reason is refused";
+      pred = refused (builtins.attrNames (surfaceOf { perCrate = { enable = false; }; })); }
+    { label = "the cargo-vendored runner does not add per-crate checks beside it";
+      pred = !((tc.surface { who = "f"; decl = { cargo = { }; }; mode = "lockfile"; buildDrv = pkgs.hello; mkTests = _: null; mkCargoTests = _: pkgs.hello; mkPerCrate = _: { rust-test-x = pkgs.hello; }; }) ? rust-test-x); }
+    { label = "a root with no Cargo.lock gets no per-crate checks from the builder";
+      pred = (rt.mkRustTestChecks pkgs { root = glob + "/crates/a"; }).checks == { }; }
+    { label = "the gate refuses a root with no Cargo.lock";
+      pred = refused (rt.mkRustTestGate pkgs { root = glob + "/crates/a"; }).drvPath; }
+  ];
+
+  failures = builtins.filter (a: !a.pred) assertions;
+in
+if failures == [ ]
+then { total = builtins.length assertions; passed = builtins.length assertions; }
+else throw ''
+  rust-test-checks-test: ${toString (builtins.length failures)} of ${toString (builtins.length assertions)} assertions failed:
+  ${builtins.concatStringsSep "\n" (map (a: "  - " + a.label) failures)}
+''

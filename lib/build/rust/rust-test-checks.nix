@@ -1,0 +1,153 @@
+{ lib }:
+
+let
+  cache = import ./workspace-test-cache.nix { inherit lib; };
+
+  table = {
+    "openssl-sys" = { native = [ "pkg-config" ]; build = [ "openssl" ]; };
+    "libsqlite3-sys" = { native = [ "pkg-config" ]; build = [ "sqlite" ]; };
+    "libz-sys" = { native = [ "pkg-config" ]; build = [ "zlib" ]; };
+    "libgit2-sys" = { native = [ "pkg-config" ]; };
+    "libssh2-sys" = { native = [ "pkg-config" ]; build = [ "openssl" ]; };
+    "curl-sys" = { native = [ "pkg-config" ]; build = [ "curl" "openssl" ]; };
+    "pq-sys" = { build = [ "libpq" ]; };
+    "prost-build" = { native = [ "protobuf" ]; };
+    "protobuf-codegen" = { native = [ "protobuf" ]; };
+    "cmake" = { native = [ "cmake" ]; };
+    "aws-lc-sys" = { native = [ "cmake" "perl" ]; };
+    "rdkafka-sys" = { native = [ "cmake" "pkg-config" ]; build = [ "zlib" ]; };
+    "bindgen" = { native = [ "rustPlatform.bindgenHook" ]; };
+    "libdbus-sys" = { native = [ "pkg-config" ]; build = [ "dbus" ]; };
+    "alsa-sys" = { native = [ "pkg-config" ]; build = [ "alsa-lib" ]; };
+    "libudev-sys" = { native = [ "pkg-config" ]; build = [ "systemd" ]; };
+    "yeslogic-fontconfig-sys" = { native = [ "pkg-config" ]; build = [ "fontconfig" ]; };
+    "servo-fontconfig-sys" = { native = [ "pkg-config" ]; build = [ "fontconfig" "freetype" ]; };
+    "freetype-sys" = { native = [ "pkg-config" ]; build = [ "freetype" ]; };
+    "wayland-sys" = { native = [ "pkg-config" ]; build = [ "wayland" ]; };
+    "xkbcommon-sys" = { native = [ "pkg-config" ]; build = [ "libxkbcommon" ]; };
+    "x11-dl" = { native = [ "pkg-config" ]; };
+    "zstd-sys" = { native = [ "pkg-config" ]; };
+    "lzma-sys" = { native = [ "pkg-config" ]; build = [ "xz" ]; };
+    "bzip2-sys" = { native = [ "pkg-config" ]; build = [ "bzip2" ]; };
+    "onig_sys" = { native = [ "pkg-config" ]; build = [ "oniguruma" ]; };
+    "hidapi" = { native = [ "pkg-config" ]; build = [ "systemd" ]; };
+    "gpgme-sys" = { native = [ "pkg-config" ]; build = [ "gpgme" ]; };
+  };
+
+  defaultNative = [ "git" ];
+
+  knownFields = [ "native-build-inputs" "build-inputs" "skip" "env" "off" ];
+
+  asPath = root:
+    if builtins.isPath root then root
+    else /. + builtins.unsafeDiscardStringContext (toString root);
+
+  manifest = root: lib.importTOML (root + "/Cargo.toml");
+
+  declOf = root:
+    let
+      m = manifest root;
+      decl = m.workspace.metadata.substrate.tests or m.package.metadata.substrate.tests or { };
+      unknown = lib.filter (f: !(lib.elem f knownFields)) (lib.attrNames decl);
+    in
+    if unknown != [ ]
+    then throw "substrate/rust-tests: ${toString root}/Cargo.toml metadata.substrate.tests has unknown field(s) ${lib.concatStringsSep ", " unknown}; known: ${lib.concatStringsSep ", " knownFields}"
+    else decl;
+
+  lockNames = root:
+    if builtins.pathExists (root + "/Cargo.lock")
+    then lib.unique (map (p: p.name) ((lib.importTOML (root + "/Cargo.lock")).package or [ ]))
+    else [ ];
+
+  resolve = pkgs: who: name:
+    let path = lib.splitString "." name;
+    in
+    if lib.hasAttrByPath path pkgs then lib.getAttrFromPath path pkgs
+    else throw "substrate/rust-tests: ${who} names `${name}`, which this nixpkgs does not have";
+
+  available = pkgs: drv: !(drv ? meta) || lib.meta.availableOn pkgs.stdenv.hostPlatform drv;
+
+  inputsFor = pkgs: root: decl:
+    let
+      who = toString root;
+      hits = lib.filter (n: table ? ${n}) (lockNames root);
+      names = field: extra: lib.unique (lib.concatMap (n: table.${n}.${field} or [ ]) hits ++ extra);
+      pick = list: lib.filter (available pkgs) (map (resolve pkgs who) list);
+    in
+    {
+      nativeBuildInputs = pick (names "native" (defaultNative ++ decl."native-build-inputs" or [ ]));
+      buildInputs = pick (names "build" (decl."build-inputs" or [ ]));
+    };
+
+  offOf = root: decl:
+    map
+      (o:
+        if !(builtins.isAttrs o) || !(o ? member) || (o.reason or "") == ""
+        then throw "substrate/rust-tests: ${toString root} metadata.substrate.tests.off entries are { member = \"<dir>\", reason = \"<why its tests cannot run in a nix sandbox>\" }; a member turned off without a reason is refused"
+        else o.member)
+      (decl.off or [ ]);
+
+  membersFor = root: decl:
+    let off = offOf root decl;
+    in lib.filter (m: !(lib.elem m off)) (cache.membersOf root);
+
+  mkRustTestChecks = pkgs: {
+    root,
+    name ? null,
+    nativeBuildInputs ? [ ],
+    buildInputs ? [ ],
+    skip ? { },
+    env ? { },
+  }:
+    let
+      r = asPath root;
+      decl = declOf r;
+      found = inputsFor pkgs r decl;
+      m = manifest r;
+    in
+    if !(builtins.pathExists (r + "/Cargo.lock")) then { seed = null; checks = { }; }
+    else cache.mkMemberChecks pkgs {
+      root = r;
+      name = lib.strings.sanitizeDerivationName (if name != null then name else m.package.name or (baseNameOf (toString r)));
+      members = membersFor r decl;
+      skip = (decl.skip or { }) // skip;
+      env = (decl.env or { }) // env;
+      nativeBuildInputs = lib.unique (found.nativeBuildInputs ++ nativeBuildInputs);
+      buildInputs = lib.unique (found.buildInputs ++ buildInputs);
+    };
+
+  mkRustTestGate = pkgs: { minPassed ? 1, ... }@args:
+    if !(builtins.pathExists (asPath args.root + "/Cargo.lock"))
+    then throw "substrate/rust-tests: ${toString args.root} has no Cargo.lock; its tests cannot be pinned and run as nix checks until one is committed"
+    else let built = mkRustTestChecks pkgs (builtins.removeAttrs args [ "minPassed" ]);
+    in gateOver pkgs { inherit minPassed; inherit (built) checks seed; };
+
+  gateOver = pkgs: { checks, minPassed ? 1, seed ? null }:
+    let
+      receipts = lib.mapAttrsToList (n: c: "${n}=${c}/receipt.json") checks;
+    in
+    pkgs.runCommand "rust-tests-gate" {
+      nativeBuildInputs = [ pkgs.jq ];
+      passthru = { inherit checks seed; };
+    } ''
+      mkdir -p "$out"
+      total=0
+      unknown=0
+      for row in ${lib.escapeShellArgs receipts}; do
+        n=$(jq -r ".passed // -1" "''${row#*=}")
+        echo "''${row%%=*}: $n passed"
+        echo "''${row%%=*} $n" >> "$out/passed.tsv"
+        if [ "$n" -lt 0 ]; then unknown=1; else total=$((total + n)); fi
+      done
+      touch "$out/passed.tsv"
+      echo "$total" > "$out/total"
+      echo "rust tests: $total passed across ${toString (lib.length receipts)} crate(s)"
+      if [ "$unknown" = 0 ] && [ "$total" -lt ${toString minPassed} ]; then
+        echo "rust tests: $total passed, fewer than the ${toString minPassed} this gate requires" >&2
+        exit 1
+      fi
+    '';
+in
+{
+  inherit table knownFields declOf inputsFor membersFor mkRustTestChecks mkRustTestGate gateOver;
+}

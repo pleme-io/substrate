@@ -1,7 +1,8 @@
 # workspace-test-cache.nix — a workspace's Rust tests as one check per member,
 # every check reusing one compiled dependency graph from the nix store.
 #
-# `{ lib }` → { skeletonFiles, closureOf, mkTestSeed, mkMemberTests }.
+# `{ lib }` → { membersOf, skeletonFiles, closureOf, mkTestSeed, mkMemberTests,
+#              checkName, checkNameIn, crateKey, defaultOthers, mkMemberChecks }.
 #
 # The seed compiles every member's test profile once over a skeleton of the
 # workspace: each member's manifest with stub targets, so the registry graph
@@ -17,12 +18,42 @@
 let
   manifestOf = root: member: lib.importTOML (root + "/${member}/Cargo.toml");
 
+  rootManifest = root: lib.importTOML (root + "/Cargo.toml");
+
+  stripDot = p:
+    let q = lib.removeSuffix "/" (lib.removePrefix "./" p);
+    in if q == "" then "." else q;
+
+  joinDir = dir: n: if dir == "." then n else "${dir}/${n}";
+
+  expandMember = root: pattern:
+    let p = stripDot pattern;
+    in
+    if baseNameOf p == "*"
+    then
+      let dir = stripDot (dirOf p);
+      in map (joinDir dir) (lib.attrNames (lib.filterAttrs
+        (n: t: t == "directory" && builtins.pathExists (root + "/${joinDir dir n}/Cargo.toml"))
+        (builtins.readDir (if dir == "." then root else root + "/${dir}"))))
+    else [ p ];
+
+  membersOf = root:
+    let
+      m = rootManifest root;
+      ws = m.workspace or { };
+      excluded = map stripDot (ws.exclude or [ ]);
+      listed = lib.concatMap (expandMember root) (ws.members or [ ]);
+    in
+    lib.unique (lib.optional (m ? package) "."
+      ++ lib.filter (p: p != "." && !(lib.elem p excluded)) listed);
+
   normalize = rel:
     let
       parts = lib.filter (p: p != "" && p != ".") (lib.splitString "/" rel);
       fold = acc: p: if p == ".." then lib.init acc else acc ++ [ p ];
+      joined = lib.concatStringsSep "/" (lib.foldl' fold [ ] parts);
     in
-    lib.concatStringsSep "/" (lib.foldl' fold [ ] parts);
+    if joined == "" then "." else joined;
 
   depTables = m:
     let
@@ -37,12 +68,11 @@ let
     let
       m = manifestOf root member;
       wsDeps = workspace.workspace.dependencies or { };
-      nameOf = name: spec: if builtins.isAttrs spec then spec.package or name else name;
       pathOf = name: spec:
         if !(builtins.isAttrs spec) then null
         else if spec ? path then normalize "${member}/${spec.path}"
         else if (spec.workspace or false) && (wsDeps.${name} or null) != null && builtins.isAttrs wsDeps.${name} && wsDeps.${name} ? path
-        then lib.removePrefix "./" wsDeps.${name}.path
+        then stripDot wsDeps.${name}.path
         else null;
       found = lib.concatMap
         (table: lib.mapAttrsToList (name: spec: pathOf name spec) table)
@@ -52,8 +82,8 @@ let
 
   closureOf = root: member:
     let
-      workspace = lib.importTOML (root + "/Cargo.toml");
-      members = workspace.workspace.members;
+      workspace = rootManifest root;
+      members = membersOf root;
       step = seen: frontier:
         if frontier == [ ] then seen
         else
@@ -95,13 +125,10 @@ let
     );
 
   skeletonFiles = root:
-    let
-      workspace = lib.importTOML (root + "/Cargo.toml");
-    in
     lib.concatMap
-      (member: [{ path = "${member}/Cargo.toml"; from = root + "/${member}/Cargo.toml"; }]
-        ++ map (t: { path = "${member}/${t.path}"; text = stubFor t.kind; }) (targetFiles root member))
-      workspace.workspace.members;
+      (member: lib.optional (member != ".") { path = "${member}/Cargo.toml"; from = root + "/${member}/Cargo.toml"; }
+        ++ map (t: { path = joinDir member t.path; text = stubFor t.kind; }) (targetFiles root member))
+      (membersOf root);
 
   writeSkeleton = pkgs: root: name:
     let
@@ -141,7 +168,15 @@ let
 
   memberName = root: member: (manifestOf root member).package.name;
 
-  allMemberNames = root: map (memberName root) (lib.importTOML (root + "/Cargo.toml")).workspace.members;
+  allMemberNames = root: map (memberName root) (membersOf root);
+
+  ignoredTops = [ "target" ".git" "result" ".direnv" ".devenv" ];
+
+  rootEntries = root:
+    lib.attrNames (lib.filterAttrs (n: _: !(lib.elem n ignoredTops)) (builtins.readDir root));
+
+  sourcePaths = root: rels:
+    lib.unique (lib.concatMap (p: if p == "." then rootEntries root else [ p ]) rels);
 
   mkTestSeed = pkgs: { root, name, members, lockFile ? root + "/Cargo.lock", nativeBuildInputs ? [ ], buildInputs ? [ ] }:
     pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; }) // {
@@ -179,7 +214,7 @@ let
       skeleton = writeSkeleton pkgs root name;
       real = lib.fileset.toSource {
         inherit root;
-        fileset = lib.fileset.unions (map (p: root + "/${p}") (closure ++ others));
+        fileset = lib.fileset.unions (map (p: root + "/${p}") (sourcePaths root (closure ++ others)));
       };
       pkg = memberName root member;
       skipArgs = lib.concatMap (s: [ "--skip" s ]) skip;
@@ -210,32 +245,38 @@ let
       buildPhase = ''
         runHook preBuild
         ${preCheck}
-        cargo test --frozen -p ${pkg} -- ${lib.escapeShellArgs skipArgs}
+        set -o pipefail
+        cargo test --frozen -p ${pkg} -- ${lib.escapeShellArgs skipArgs} 2>&1 | tee "$TMPDIR/test.log"
+        passed=0
+        for n in $(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' "$TMPDIR/test.log"); do passed=$((passed + n)); done
         runHook postBuild
       '';
       installPhase = ''
         runHook preInstall
         mkdir -p "$out"
-        echo ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} > "$out/receipt.json"
+        jq -n --argjson passed "$passed" --argjson receipt ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} '$receipt + { passed: $passed }' > "$out/receipt.json"
         runHook postInstall
       '';
       passthru = { inherit closure skip; };
     });
+
   checkName = member: "rust-test-${baseNameOf member}";
+
+  checkNameIn = root: member:
+    if member == "." then "rust-test-${memberName root member}" else checkName member;
+
+  crateKey = root: member: if member == "." then memberName root member else baseNameOf member;
 
   defaultOthers = root:
     let
-      members = (lib.importTOML (root + "/Cargo.toml")).workspace.members;
-      tops = lib.unique (map (m: lib.head (lib.splitString "/" m)) members);
+      tops = lib.unique (map (m: lib.head (lib.splitString "/" m)) (membersOf root));
     in
-    lib.attrNames (lib.filterAttrs
-      (n: _: !(lib.elem n (tops ++ [ "target" ".git" "result" ])))
-      (builtins.readDir root));
+    lib.filter (n: !(lib.elem n tops)) (rootEntries root);
 
   mkMemberChecks = pkgs: {
     root,
     name,
-    members ? (lib.importTOML (root + "/Cargo.toml")).workspace.members,
+    members ? membersOf root,
     others ? defaultOthers root,
     skip ? { },
     env ? { },
@@ -248,9 +289,9 @@ let
         inherit root name members buildInputs;
         nativeBuildInputs = seedNativeBuildInputs;
       };
-      checkOf = member: lib.nameValuePair (checkName member) (mkMemberTests pkgs {
+      checkOf = member: lib.nameValuePair (checkNameIn root member) (mkMemberTests pkgs {
         inherit root name member seed others env nativeBuildInputs buildInputs;
-        skip = skip.${baseNameOf member} or [ ];
+        skip = skip.${crateKey root member} or [ ];
       });
     in
     {
@@ -259,5 +300,5 @@ let
     };
 in
 {
-  inherit skeletonFiles closureOf mkTestSeed mkMemberTests checkName defaultOthers mkMemberChecks;
+  inherit membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
 }

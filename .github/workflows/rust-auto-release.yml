@@ -126,6 +126,11 @@ on:
         type: string
         required: false
         default: ""
+      test-runner:
+        description: "nix (default): the gate builds the tests as nix checks through pleme-io/actions/nix-rust-tests (the flake's own rust-test-* checks, else substrate's per-crate checks over the checkout), so nothing compiles outside the nix store. nextest: the runner-side `nix develop -c nextest run` gate this workflow ran before 2026-12-03."
+        type: string
+        required: false
+        default: "nix"
       test-args:
         description: "Args appended to the test command."
         type: string
@@ -421,7 +426,7 @@ jobs:
         id: nix
         with:
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
-          nextest: "true"
+          nextest: ${{ inputs.test-runner == 'nextest' }}
 
       # Same private-git-dep credential fix as nix-devshell-cargo-test.yml:
       # nix-installer's github-token covers NIX's fetcher only, never CARGO's
@@ -437,6 +442,13 @@ jobs:
       - name: Cargo paths stay inside the repository
         uses: pleme-io/actions/cargo-path-escape@main
         with:
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: Test gate (nix checks, ${{ inputs.test-granularity }} granularity)
+        if: inputs.test-runner == 'nix'
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          min-passed: "1"
           github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       # Resolve WHICH shell the tests run in, and at what TIER.
@@ -463,6 +475,7 @@ jobs:
       # session enforcing the no-shell rule — inline shell in a workflow reads
       # as YAML with a long string in it, so the rule does not fire.
       - name: Resolve test environment
+        if: inputs.test-runner == 'nextest'
         id: env
         run: >-
           nix eval --impure --raw --expr
@@ -488,6 +501,7 @@ jobs:
       # publish that executed nothing, which is the precise failure it exists
       # to prevent.
       - name: Test gate (${{ steps.env.outputs.tier }}, ${{ inputs.test-granularity }} granularity)
+        if: inputs.test-runner == 'nextest'
         env:
           CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         run: |

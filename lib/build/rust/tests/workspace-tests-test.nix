@@ -203,9 +203,13 @@ let
       (succeeds (optedIn ? tests && lib.hasPrefix "wt-fixture-cargo-test" optedIn.tests.name))
       "on the lockfile path checks.tests must be lockfile-builder's runner for this workspace")
 
-    (testHelpers.mkTest "undeclared-consumer-is-unchanged"
-      (builtins.attrNames undeclared == [ "build" ])
-      "a consumer that did not opt in must get exactly the pre-runner check set")
+    (testHelpers.mkTest "undeclared-consumer-gets-per-crate-tests"
+      (builtins.attrNames undeclared == [ "build" "rust-test-wt-core" "rust-test-wt-devonly" ])
+      "a consumer that declared nothing gets one rust-test-<crate> check per member beside build, and no cargo-vendored tests check")
+
+    (testHelpers.mkTest "opted-in-consumer-gets-no-per-crate-tests"
+      (succeeds (!(optedIn ? rust-test-wt-core)))
+      "the cargo-vendored runner already runs the workspace, so per-crate checks are not added beside it")
 
     # ── THE SECOND CONSUMER OF THE SAME DECLARATION: the dev shell ─────
     # `tests.cargo.{nativeBuildInputs,buildInputs}` reached checks.tests and

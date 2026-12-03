@@ -165,15 +165,18 @@ let
 
     (testHelpers.mkTest "cargo-ci-forwards-its-runner-to-cargo-test"
       (lib.hasInfix
-        "uses: ./.github/workflows/nix-devshell-cargo-test.yml\n    with:\n      devshell: \${{ inputs.devshell }}\n      manifest-path: \${{ inputs.manifest-path }}\n      test-args: \${{ inputs.test-args }}\n      fmt-check: \${{ inputs.fmt-check }}\n      devshell-args: \${{ inputs.devshell-args }}\n      token-source: \${{ inputs.token-source }}\n      runner: \${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}\n"
+        "uses: ./.github/workflows/nix-devshell-cargo-test.yml\n    with:\n      devshell: \${{ inputs.devshell }}\n      manifest-path: \${{ inputs.manifest-path }}\n      test-args: \${{ inputs.test-args }}\n      fmt-check: \${{ inputs.fmt-check }}\n      devshell-args: \${{ inputs.devshell-args }}\n      cargo-test: \${{ inputs.cargo-test }}\n      nix-tests: false\n      token-source: \${{ inputs.token-source }}\n      runner: \${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}\n"
         cargoCi)
       "the cargo-test job takes `test-runner` when set, else the caller's `runner:`")
 
-    (testHelpers.mkTest "cargo-ci-cargo-test-runs-unless-the-caller-turns-it-off"
+    (testHelpers.mkTest "cargo-ci-tests-run-as-nix-checks-and-cargo-test-is-off-by-default"
       (lib.hasInfix "      cargo-test:\n" cargoCi
-        && lib.hasInfix "        type: boolean\n        default: true\n      closure-artifact:\n" cargoCi
-        && lib.hasInfix "  cargo-test:\n    if: \${{ inputs.cargo-test }}\n" cargoCi)
-      "`cargo-test: false` skips the cargo-test job and nothing else; the default runs it, as every caller did before the input")
+        && lib.hasInfix "        type: boolean\n        default: false\n      nix-tests:\n" cargoCi
+        && lib.hasInfix "        type: boolean\n        default: true\n      nix-tests-min-passed:\n" cargoCi
+        && lib.hasInfix "  cargo-test:\n    if: \${{ inputs.cargo-test || inputs.fmt-check }}\n" cargoCi
+        && lib.hasInfix "        if: \${{ inputs.nix-tests && matrix.shard.index == 1 }}\n        uses: pleme-io/actions/nix-rust-tests@main\n" cargoCi
+        && lib.hasInfix "      cargo-test: \${{ inputs.cargo-test }}\n      nix-tests: false\n" cargoCi)
+      "the tests run as nix checks in flake-check; `cargo test` on the runner runs only when the caller turns cargo-test on, and the devShell job runs for fmt alone otherwise")
 
     (testHelpers.mkTest "cargo-ci-imports-a-shared-closure-before-flake-check"
       (let

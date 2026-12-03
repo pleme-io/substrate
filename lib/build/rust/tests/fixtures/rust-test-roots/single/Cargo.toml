@@ -1,0 +1,7 @@
+[package]
+name = "rt-single"
+version = "0.1.0"
+edition = "2021"
+
+[package.metadata.substrate.tests]
+native-build-inputs = ["protobuf"]

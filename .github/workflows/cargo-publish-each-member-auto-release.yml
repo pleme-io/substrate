@@ -39,6 +39,16 @@ on:
         type: string
         required: false
         default: patch
+      nix-tests:
+        description: "Gate the release on the tests, built as nix checks through pleme-io/actions/nix-rust-tests: the flake's own rust-test-* checks, else substrate's per-crate checks over the checkout. A red test stops the release before it tags. Default true since 2026-12-03."
+        type: boolean
+        required: false
+        default: true
+      nix-tests-min-passed:
+        description: "The fewest tests the gate must see pass. 0 accepts a crate with no tests."
+        type: string
+        required: false
+        default: "0"
       dry-run:
         description: "cargo publish --dry-run only (no upload)"
         type: string
@@ -152,6 +162,13 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: Test gate (nix checks)
+        if: inputs.nix-tests
+        uses: pleme-io/actions/nix-rust-tests@main
+        with:
+          min-passed: ${{ inputs.nix-tests-min-passed }}
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - uses: pleme-io/actions/cargo-publish-each-member@main
         with:

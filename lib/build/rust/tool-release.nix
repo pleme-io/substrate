@@ -906,6 +906,13 @@ in {
       inherit testCrateFlags testInputs;
     };
     inherit mkCargoTests;
+    mkPerCrate = perCrate: ((import ./rust-test-checks.nix { inherit (hostPkgs) lib; }).mkRustTestChecks hostPkgs {
+      root = cargoTestSrc;
+      name = toolName;
+      nativeBuildInputs = cargoTestInputs.extraNativeBuildInputs;
+      buildInputs = cargoTestInputs.extraBuildInputs ++ buildInputs;
+      skip = perCrate.skip or { };
+    }).checks;
     extra =
       if gen == null then {}
       else {
