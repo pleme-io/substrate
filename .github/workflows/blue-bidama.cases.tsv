@@ -1,0 +1,27 @@
+# Case table for .github/workflows/blue-bidama.yml
+#
+# TAB-separated: <name> <context k=v;k=v> <expect-run csv> <expect-skip csv>
+#
+# The flow has two tiers and they partition on the ref: a branch or pull request
+# builds the ship tier (checks), a v* tag builds the heavy tier (heavy, and
+# heavy-aarch64-linux when that leg is on). Exactly one tier runs on any ref. A
+# tag that built the ship tier would publish what only the light checks passed;
+# a branch that built the heavy tier would make main slow. Both are red here.
+#
+# Placement (plo or hosted) is in resolve's inputs, not in any if:, so no row can
+# assert it. It is read in runner-resolve's own resolver and its action's tests.
+
+push-main	github.ref_type=branch;inputs.tag-aarch64-linux=false	resolve,checks	heavy,heavy-aarch64-linux
+
+pull-request	github.ref_type=branch;inputs.tag-aarch64-linux=false	resolve,checks	heavy,heavy-aarch64-linux
+
+# The aarch64-linux switch is a tag-only leg: on, it still never runs on a branch.
+push-main-aarch64-on	github.ref_type=branch;inputs.tag-aarch64-linux=true	resolve,checks	heavy,heavy-aarch64-linux
+
+tag-heavy	github.ref_type=tag;inputs.tag-aarch64-linux=false	resolve,heavy	checks,heavy-aarch64-linux
+
+tag-heavy-aarch64-on	github.ref_type=tag;inputs.tag-aarch64-linux=true	resolve,heavy,heavy-aarch64-linux	checks
+
+# A dispatch or schedule run carries an empty ref_type on some events; it is not a
+# tag, so it builds the ship tier.
+ref-type-empty	github.ref_type=;inputs.tag-aarch64-linux=false	resolve,checks	heavy,heavy-aarch64-linux

@@ -816,9 +816,17 @@
 (defworkflow blue-bidama
   :file      "blue-bidama.yml"
   :pattern   blue
-  :inputs    (runner eval-checks)
+  :inputs    (runner placement plo-runner eval-checks tag-checks tag-aarch64-linux tag-cache-push)
   :outputs   ()
   :secrets   ()
+  :consumers 0)
+
+(defworkflow blue-bidama-release
+  :file      "blue-bidama-release.yml"
+  :pattern   blue
+  :inputs    (kind runner plo-runner bump-type tag-prefix source-paths publish-installable service-name chart-registry consumer-repo token-source)
+  :outputs   (tag)
+  :secrets   (BOT_PAT SUI_SIGNING_KEY)
   :consumers 0)
 
 (defworkflow blue-reuse

@@ -1,19 +1,40 @@
 # Adopt: jobs: { bidama: { uses: pleme-io/substrate/.github/workflows/blue-bidama.yml@main, secrets: inherit } }
-# The CI of one bidama repository (repo-forge archetype bidama-repo): resolve the runner the
-# caller's visibility allows, then build checks.<system>.project through nix-fleet.
+# The CI of one bidama repository (repo-forge archetype bidama-repo): place the run on plo for a
+# trusted event, then build the flake checks through nix-fleet: the ship tier on main and pull
+# requests, the heavy tier (and the closure pushed to sui) on a v* tag. Everything is a nix check.
 name: blue-bidama
 
 on:
   workflow_call:
     inputs:
       runner:
-        description: 'An explicit runner label; empty lets runner-resolve place the job.'
+        description: 'An explicit runner label; it wins over placement. Empty places the run by placement.'
         type: string
         default: ''
+      placement:
+        description: 'Where a trusted event (push, tag, dispatch, schedule) of a public caller runs: overflow (runner-resolve''s trusted path: plo-runner whenever a runner of this repository is idle there, else hosted), pinned (always plo-runner, queued) or hosted. Empty reads vars.BLUE_BIDAMA_PLACEMENT, then overflow. A pull request stays hosted and a private caller stays on the private pool in every placement.'
+        type: string
+        default: ''
+      plo-runner:
+        description: 'The plo label a placed run lands on.'
+        type: string
+        default: 'pleme-public-build'
       eval-checks:
-        description: 'JSON array of flake check names built as a gating matrix.'
+        description: 'JSON array of flake check names built as the ship tier, on main and pull requests.'
         type: string
         default: '["project"]'
+      tag-checks:
+        description: 'JSON array of flake check names built as the heavy tier, on a v* tag.'
+        type: string
+        default: '["project"]'
+      tag-aarch64-linux:
+        description: 'Also build tag-checks for aarch64-linux on a v* tag. Off until the pool reaches an aarch64-linux builder.'
+        type: boolean
+        default: false
+      tag-cache-push:
+        description: 'Push the closures a v* tag built into the sui origin.'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,14 +43,42 @@ jobs:
   resolve:
     uses: ./.github/workflows/runner-resolve.yml
     with:
-      runner: ${{ inputs.runner }}
+      runner: ${{ inputs.runner != '' && inputs.runner || ((inputs.placement || vars.BLUE_BIDAMA_PLACEMENT || 'overflow') == 'pinned' && github.event_name != 'pull_request' && !github.event.repository.private && inputs.plo-runner || '') }}
+      overflow-runner: ${{ inputs.plo-runner }}
+      overflow-threshold: ${{ (inputs.placement || vars.BLUE_BIDAMA_PLACEMENT || 'overflow') == 'hosted' && '1000000000' || '0' }}
 
   checks:
     needs: resolve
+    if: github.ref_type != 'tag'
     uses: ./.github/workflows/nix-fleet.yml
     with:
       runner-labels: ${{ format('["{0}"]', needs.resolve.outputs.runner) }}
       lint: false
       canonical-check: ""
       eval-checks: ${{ inputs.eval-checks }}
+    secrets: inherit
+
+  heavy:
+    needs: resolve
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/nix-fleet.yml
+    with:
+      runner-labels: ${{ format('["{0}"]', needs.resolve.outputs.runner) }}
+      lint: false
+      canonical-check: ""
+      eval-checks: ${{ inputs.tag-checks }}
+      cache-push: ${{ inputs.tag-cache-push }}
+    secrets: inherit
+
+  heavy-aarch64-linux:
+    needs: resolve
+    if: github.ref_type == 'tag' && inputs.tag-aarch64-linux
+    uses: ./.github/workflows/nix-fleet.yml
+    with:
+      runner-labels: ${{ format('["{0}"]', needs.resolve.outputs.runner) }}
+      system: aarch64-linux
+      lint: false
+      canonical-check: ""
+      eval-checks: ${{ inputs.tag-checks }}
+      cache-push: ${{ inputs.tag-cache-push }}
     secrets: inherit

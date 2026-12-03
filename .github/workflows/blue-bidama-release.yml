@@ -1,0 +1,195 @@
+# The release of one bidama repository (repo-forge renders the caller as release.yml):
+# a scheduled tick tags main only when it moved since the last tag, and pushes the tag with the
+# fleet App's token (minted by the plo runner host) so the tag's ci run (blue-bidama.yml, heavy
+# tier) starts. When that tag run
+# completes green, workflow_run calls this flow again and it publishes per kind: the closure to
+# sui for every kind, a GitHub Release for a binary, the chart and the deploy request for a service.
+# Caller:
+#   on: { schedule: [{ cron: "17 */6 * * *" }], workflow_dispatch: {}, workflow_run: { workflows: [ci], types: [completed] } }
+#   permissions: { contents: write, packages: write }
+#   jobs: { release: { uses: pleme-io/substrate/.github/workflows/blue-bidama-release.yml@main, with: { kind: library }, secrets: inherit } }
+name: blue-bidama-release
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: 'The bidama kind (repo-forge :bidama-kind): library, binary or service. It selects what a green tag publishes.'
+        type: string
+        default: 'library'
+      runner:
+        description: 'An explicit runner label for every job; empty is plo-runner.'
+        type: string
+        default: ''
+      plo-runner:
+        description: 'The plo label every job runs on: its host mints the fleet App token the tag push needs to start the tag run, and the sui origin is reachable from it.'
+        type: string
+        default: 'pleme-public-build'
+      bump-type:
+        description: 'The version part a tick raises: patch, minor or major.'
+        type: string
+        default: 'patch'
+      tag-prefix:
+        description: 'The prefix of a release tag.'
+        type: string
+        default: 'v'
+      source-paths:
+        description: 'Space-separated pathspecs whose change since the last tag means main moved. The default is the whole tree.'
+        type: string
+        default: '.'
+      publish-installable:
+        description: 'The installable a green tag builds and pushes to sui with its closure. Empty is .#packages.x86_64-linux.default.'
+        type: string
+        default: ''
+      service-name:
+        description: 'service: the Bluefile service( row whose chart is published. Empty is the repository name.'
+        type: string
+        default: ''
+      chart-registry:
+        description: 'service: the OCI registry the chart is pushed to, without oci://.'
+        type: string
+        default: 'ghcr.io/pleme-io/charts'
+      consumer-repo:
+        description: 'service: the repository whose flake runs the service; its flake-update.yml is dispatched.'
+        type: string
+        default: 'pleme-io/nix'
+      token-source:
+        description: 'Where the jobs take their GitHub token (pleme-io/actions/github-token): app (the fleet App token the plo runner host mints), pat or none. A tag pushed with the workflow token starts no run, so none never releases.'
+        type: string
+        default: 'app'
+    secrets:
+      BOT_PAT:
+        description: 'Presented only when token-source is pat.'
+        required: false
+      SUI_SIGNING_KEY:
+        description: 'Signing key for the sui push.'
+        required: false
+    outputs:
+      tag:
+        description: 'The tag a tick cut; empty when main did not move or the run published.'
+        value: ${{ jobs.tag.outputs.tag }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blue-bidama-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch != github.event.repository.default_branch)
+    uses: ./.github/workflows/runner-resolve.yml
+    with:
+      runner: ${{ inputs.runner != '' && inputs.runner || inputs.plo-runner }}
+
+  tag:
+    name: tag main when it moved
+    needs: resolve
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ needs.resolve.outputs.runner }}
+    outputs:
+      tag: ${{ steps.next.outputs.skip == 'false' && steps.next.outputs.tag || '' }}
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ inputs.token-source }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ steps.token.outputs.token || github.token }}
+      - id: next
+        uses: pleme-io/actions/next-tag@main
+        with:
+          tag-prefix: ${{ inputs.tag-prefix }}
+          bump-type: ${{ inputs.bump-type }}
+          source-paths: ${{ inputs.source-paths }}
+      - if: steps.next.outputs.skip == 'false'
+        uses: pleme-io/actions/git-commit-tag@main
+        with:
+          version: ${{ steps.next.outputs.version }}
+          tag-prefix: ${{ inputs.tag-prefix }}
+          commit-message-template: 'release: ${{ github.repository }} {tag}'
+          commit: 'false'
+      - if: steps.next.outputs.skip == 'false'
+        uses: pleme-io/actions/git-push-with-token@main
+        with:
+          token: ${{ steps.token.outputs.token || github.token }}
+          tag: ${{ steps.next.outputs.tag }}
+
+  publish:
+    name: publish ${{ inputs.kind }} ${{ github.event.workflow_run.head_branch }}
+    needs: resolve
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch != github.event.repository.default_branch
+    runs-on: ${{ needs.resolve.outputs.runner }}
+    permissions:
+      contents: write
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ inputs.token-source }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - id: build
+        uses: pleme-io/actions/nix-build@main
+        with:
+          flake-ref: ${{ inputs.publish-installable != '' && inputs.publish-installable || '.#packages.x86_64-linux.default' }}
+          github-token: ${{ steps.token.outputs.token }}
+      - uses: pleme-io/actions/sui-cache-push@main
+        with:
+          paths: ${{ steps.build.outputs.out-path }}
+          signing-key: ${{ secrets.SUI_SIGNING_KEY }}
+          required: 'true'
+      - if: inputs.kind == 'binary'
+        uses: pleme-io/actions/gh-release-create@main
+        with:
+          tag: ${{ github.event.workflow_run.head_branch }}
+          if-exists: skip
+
+  chart:
+    name: chart
+    needs: [resolve, publish]
+    if: inputs.kind == 'service' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch != github.event.repository.default_branch
+    runs-on: ${{ needs.resolve.outputs.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ inputs.token-source }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: pleme-io/actions/helm-publish@main
+        with:
+          registry: ${{ inputs.chart-registry }}
+          chart-path: ${{ format('deploy/{0}/chart', inputs.service-name != '' && inputs.service-name || github.event.repository.name) }}
+        env:
+          GHCR_TOKEN: ${{ steps.token.outputs.pat || github.token }}
+
+  deploy:
+    name: deploy
+    needs: [resolve, chart]
+    if: inputs.kind == 'service' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch != github.event.repository.default_branch
+    runs-on: ${{ needs.resolve.outputs.runner }}
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ inputs.token-source }}
+          pat: ${{ secrets.BOT_PAT }}
+      - uses: pleme-io/actions/blue-service-release@main
+        with:
+          mode: request-deploy
+          consumer-repo: ${{ inputs.consumer-repo }}
+          flake-input: ${{ inputs.service-name != '' && inputs.service-name || github.event.repository.name }}
+          token: ${{ steps.token.outputs.token }}

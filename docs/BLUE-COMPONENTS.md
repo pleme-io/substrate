@@ -1,8 +1,8 @@
 # Blue components: one engine, one archetype per kind, one flow per kind
 
 Operator goal, 2026-12-02. Recon and design, measured 2026-12-02 against
-`origin/main` of each repository named here. This document is the plan. It
-changes no code.
+`origin/main` of each repository named here. This document is the plan.
+Phase 2 is built (§8); the other phases are open.
 
 ## 1. The goal
 
@@ -145,6 +145,9 @@ forge-gen has no bidama or blue surface. It is not part of this design.
 - `bidama-repo` gains a `:bidama-kind` field (`library`, `binary`,
   `service`), default `library`. It is one archetype with three variants, not
   three archetypes. The shared part stays shared.
+- `:release` turns the cadence on or off for one row. The default is off for a
+  `library` (so every row renders as before until phase 3 turns it on) and on
+  for `binary` and `service`.
 - Each variant renders the same one-call `flake.nix`, the `Bluefile` with its
   rows, `ci.yml` and `release.yml` for its kind, and the gates.
 - `service` also renders `deploy/<name>/` (the chart that blue renders) and
@@ -160,6 +163,12 @@ forge-gen has no bidama or blue surface. It is not part of this design.
 | `blue-bidama.yml` (tag) | `v*` tag | The assurance tier: every check, both Linux systems, then the publish step for the kind. |
 | `blue-bidama-release.yml` (new) | schedule (6 h) | Cut `v<next>` only when `main` moved since the last tag. Push it with the fleet App token, so the tag run starts. |
 | `blue-service-release.yml` | the green tag run of a `service` | Chart publish and the consumer `flake-update` dispatch. It exists now with no caller. |
+
+The publish is in `blue-bidama-release.yml`, not in the tag run: the caller
+(`release.yml`) also triggers on `workflow_run` of `ci`, and the flow publishes
+only when that run was a push of a tag (a push whose `head_branch` is not the
+default branch) and concluded `success`. Every job runs on plo: its host mints
+the fleet App token that makes the tag start a run, and sui is reachable there.
 
 Publish per kind, after a green tag run only:
 
@@ -248,9 +257,70 @@ Each phase ends green. Each phase is configured, never deleted.
      `blue-bidama-release.yml` is the cadence tagger. Each gets its
      `.cases.tsv` lock. substrate's mirror follows through `substrate-parity`.
 3. **Re-render and land the fleet in batches.** `repo-forge migrate
-   --catalog repos.lisp --kind bidama-repo --apply --include-hybrid`, then
+   --catalog repos.lisp --kind bidama-repo --apply --merge-hybrid` (never
+   `--include-hybrid`, which overwrites a Hybrid file whole), then
    `nix flake update blue`, then land. Batches of about ten, leaves first, in
    `gen/split.b`'s batch order. A batch is done when S1 to S12 hold for each
    repo and its tag run is green. Fix `yomi` and `shiryou` in the first batch.
+   Two rules hold for every re-render (operator, 2026-12-02):
+   - **A render never stomps hand-written code.** It rewrites only the files
+     repo-forge classifies as Boilerplate. A Hybrid file merges and keeps every
+     hand-written section (`--merge-hybrid`: whitespace drift takes the
+     render; a `Bluefile` or `*.md` keeps every line the render lacks; any
+     other Hybrid that differs, and a `Bluefile` row that redefines a rendered
+     row, is kept and named). Source (`bidamas/**/*.b`, tests, fixtures, the
+     repo's own docs) is Authored and never written. Lock: repo-forge
+     `merge_hybrid_rewrites_boilerplate_and_never_drops_hand_written_content`.
+   - **Classify every difference before it is touched.** (a) Cosmetic drift:
+     the render wins. (b) The repo carries something the template lacks (an
+     extra check, a flake output, a README section, a workflow input): that is
+     a template gap. Lift it into the archetype or the engine as a typed
+     option (for example `extraChecks`) so the render reproduces it. Never
+     drop it. Each batch report lists every file the render changes with its
+     class and shows that no (b) content is lost.
 4. **Seal.** A fleet gate (repo-forge `check --kind bidama-repo` plus the S7 to
    S9 reads) runs on a schedule and fails on any non-conforming bidama.
+
+## 8. Phase 2, built (2026-12-02)
+
+| Piece | Where | Lock |
+|---|---|---|
+| `:bidama-kind`, `:apps`, `:services`, `:release` on `BidamaSpec`; the per-kind render (binary: `app(` rows and Run; service: `service(` rows and Deploy; a releasing row: `ci.yml` with the `v*` trigger and `release.yml`) | repo-forge `c4c34b4` | `every_kind_has_its_render_case` over `BidamaKind::ALL`; the kind matches have no wildcard, so a kind without its case does not compile. A library row renders byte-identical: `check --kind bidama-repo` NDJSON equal to `6c0fa24` |
+| `migrate --merge-hybrid` | repo-forge `4b906e4` | the fixture test in §7 phase 3 |
+| `bidama-houshi`, `bidama-sendan` carry `:bidama-kind binary` and their `app(` rows. Their `:kind` stays `:blue-project` until phase 1 (D4) | repo-forge `repos.lisp` | parse tests |
+| `blue-bidama.yml`: `placement`, `plo-runner`, ship tier on branches, heavy tier (`tag-checks`, sui push, `tag-aarch64-linux` off) on a `v*` tag | flows + substrate mirror | `blue-bidama.cases.tsv` |
+| `blue-bidama-release.yml`: the cadence tagger (`next-tag` with `source-paths: .`, `git-commit-tag` tag-only, `git-push-with-token` with the host App token) and the per-kind publish on a green tag `workflow_run` | flows + substrate mirror | `blue-bidama-release.cases.tsv` |
+
+`placement` defaults to `overflow`: runner-resolve's trusted path with a
+threshold of 0, so a trusted run lands on `pleme-public-build` whenever a
+runner registered to that repository is idle, and on a hosted runner
+otherwise. A pull request never moves. No bidama repository can reach a plo
+runner today, so behaviour is unchanged until §9 lands; then the org variable
+`BLUE_BIDAMA_PLACEMENT=pinned` puts every trusted run on plo, queued, with no
+workflow change. The service publish has no image push yet: the image goes
+through `mkHardenedImageSet` when the first service bidama exists.
+
+## 9. The plo pool a bidama repository can use (the next nix change)
+
+**Per-repository registration, just in time.** Not an organization pool.
+
+- The world fact: `pleme.nixos.githubRunners` records that on the Free plan a
+  public repository reaches only a runner registered to that repository
+  (`pressure.repos`: idle is keyed by repository). `pleme-public-build` today
+  is two repository-scoped pools, `pleme-io/blue` and
+  `pleme-io/pangea-operator`. An organization pool is out of reach for public
+  callers, and where it is in reach it would also take a fork's pull request
+  of any public repository.
+- 84 bidama repositories with standing runners is 84 or more idle units. So
+  the pool is just in time: a dispatcher on plo watches queued jobs with
+  label `pleme-public-build` in the bidama repositories (the catalog's
+  public `:bidama-repo` rows, read from repo-forge `repos.lisp`), mints a
+  runner registered to that one repository through the fleet App
+  (`POST /repos/{repo}/actions/runners/generate-jitconfig`), runs one job and
+  exits. The shape exists: `ryn-private` is a just-in-time pool of one job per
+  pod registered to one repository.
+- Trust stays in the workflow: `blue-bidama.yml` never places a pull request
+  on plo, and each repository's fork pull request policy stays
+  `all_external_contributors`.
+- With no idle runners the overflow tier never fires, so the change sets
+  `BLUE_BIDAMA_PLACEMENT=pinned` when the dispatcher lands.
