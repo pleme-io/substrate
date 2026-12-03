@@ -291,36 +291,35 @@ Each phase ends green. Each phase is configured, never deleted.
 | `blue-bidama.yml`: `placement`, `plo-runner`, ship tier on branches, heavy tier (`tag-checks`, sui push, `tag-aarch64-linux` off) on a `v*` tag | flows + substrate mirror | `blue-bidama.cases.tsv` |
 | `blue-bidama-release.yml`: the cadence tagger (`next-tag` with `source-paths: .`, `git-commit-tag` tag-only, `git-push-with-token` with the host App token) and the per-kind publish on a green tag `workflow_run` | flows + substrate mirror | `blue-bidama-release.cases.tsv` |
 
-`placement` defaults to `overflow`: runner-resolve's trusted path with a
-threshold of 0, so a trusted run lands on `pleme-public-build` whenever a
-runner registered to that repository is idle, and on a hosted runner
-otherwise. A pull request never moves. No bidama repository can reach a plo
-runner today, so behaviour is unchanged until §9 lands; then the org variable
-`BLUE_BIDAMA_PLACEMENT=pinned` puts every trusted run on plo, queued, with no
-workflow change. The service publish has no image push yet: the image goes
-through `mkHardenedImageSet` when the first service bidama exists.
+`placement` defaults to `pinned` (2026-12-02): a trusted run of a public
+caller lands on `pleme-public-org`, plo's organization runners, and queues
+there; a pull request never moves and a private caller stays on the private
+pool. `overflow` (runner-resolve's trusted path with a threshold of 0) and
+`hosted` stay selectable by input or `vars.BLUE_BIDAMA_PLACEMENT`. The service
+publish has no image push yet: the image goes through `mkHardenedImageSet`
+when the first service bidama exists.
 
-## 9. The plo pool a bidama repository can use (the next nix change)
+## 9. The plo pool a bidama repository can use (built 2026-12-02)
 
-**Per-repository registration, just in time.** Not an organization pool.
+**Organization runners, opened to public repositories, with the fork guard.**
+Operator decision 2026-12-02: the short path, not a per-repository
+just-in-time pool.
 
-- The world fact: `pleme.nixos.githubRunners` records that on the Free plan a
-  public repository reaches only a runner registered to that repository
-  (`pressure.repos`: idle is keyed by repository). `pleme-public-build` today
-  is two repository-scoped pools, `pleme-io/blue` and
-  `pleme-io/pangea-operator`. An organization pool is out of reach for public
-  callers, and where it is in reach it would also take a fork's pull request
-  of any public repository.
-- 84 bidama repositories with standing runners is 84 or more idle units. So
-  the pool is just in time: a dispatcher on plo watches queued jobs with
-  label `pleme-public-build` in the bidama repositories (the catalog's
-  public `:bidama-repo` rows, read from repo-forge `repos.lisp`), mints a
-  runner registered to that one repository through the fleet App
-  (`POST /repos/{repo}/actions/runners/generate-jitconfig`), runs one job and
-  exits. The shape exists: `ryn-private` is a just-in-time pool of one job per
-  pod registered to one repository.
-- Trust stays in the workflow: `blue-bidama.yml` never places a pull request
-  on plo, and each repository's fork pull request policy stays
-  `all_external_contributors`.
-- With no idle runners the overflow tier never fires, so the change sets
-  `BLUE_BIDAMA_PLACEMENT=pinned` when the dispatcher lands.
+- `org.yaml` `organization.actions` (pangea-architectures) declares
+  `fork_pr_approval: all_external_contributors` and
+  `default_runner_group_allows_public_repositories: true`.
+  `pangea-operator --reconcile-repo-settings` (nix
+  `reconcile-repo-settings` on plo) applies the approval policy first, then
+  the runner group, and reads each back. The operator refuses the public
+  runner group when the org approval policy is anything else.
+- plo's `pleme-private` pool also carries the role label `pleme-public-org`
+  (nix `lib/github-runner-labels.nix`, `nodes/plo/ci.nix`). No runner, unit or
+  memory budget changes: a bidama job uses one of the five existing slots in
+  `system-build.slice`.
+- `blue-bidama.yml` and `blue-bidama-release.yml` default `plo-runner` to
+  `pleme-public-org`, and `blue-bidama.yml` defaults `placement` to `pinned`.
+  The organization variable path is not used: the posture App has no
+  organization Variables permission.
+- The just-in-time pool (`ryn-private`'s shape, a dispatcher minting one
+  runner per queued job per repository) is not built. It stays the answer if
+  the org runners must close to public repositories again.

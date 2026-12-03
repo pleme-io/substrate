@@ -24,7 +24,7 @@ on:
       plo-runner:
         description: 'The plo label every job runs on: its host mints the fleet App token the tag push needs to start the tag run, and the sui origin is reachable from it.'
         type: string
-        default: 'pleme-public-build'
+        default: 'pleme-public-org'
       bump-type:
         description: 'The version part a tick raises: patch, minor or major.'
         type: string
