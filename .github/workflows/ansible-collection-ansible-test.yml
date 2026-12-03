@@ -23,7 +23,7 @@ on:
   workflow_call:
     inputs:
       runner:
-        description: "Runner label. Empty routes by caller visibility: a private caller to vars.PRIVATE_BUILDER_RUNNER or pleme-private, a public caller to ubuntu-latest."
+        description: "Runner label. Empty routes by caller visibility: a private caller to vars.PRIVATE_BUILDER_RUNNER or pleme-private, a trusted public caller to vars.RUNNER_PUBLIC_DEFAULT or pleme-public-org, a fork head to ubuntu-latest."
         type: string
         default: ""
       namespace:
