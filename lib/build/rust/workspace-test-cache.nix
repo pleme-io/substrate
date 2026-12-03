@@ -157,6 +157,7 @@ let
       buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ] ++ buildInputs;
       CARGO_TARGET_DIR = "target";
       CARGO_INCREMENTAL = "0";
+      dontUseCmakeConfigure = true;
       postPatch = ''
         mkdir -p .cargo
         substitute ${cargoDeps}/.cargo/config.toml .cargo/config.toml \
@@ -300,5 +301,5 @@ let
     };
 in
 {
-  inherit membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
+  inherit common membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
 }

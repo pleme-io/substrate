@@ -21,6 +21,11 @@ let
       pred = cache.checkName "crates/wt-core" == "rust-test-wt-core"; }
     { label = "the default others are the root entries no member lives under";
       pred = cache.defaultOthers root == [ "Cargo.lock" "Cargo.toml" ]; }
+    { label = "a seed whose inputs carry cmake builds with cargo, never cmake's configure hook";
+      pred = (cache.common (import <nixpkgs> { }) {
+        lockFile = root + "/Cargo.lock";
+        nativeBuildInputs = [ (import <nixpkgs> { }).cmake ];
+      }).dontUseCmakeConfigure or false; }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;
