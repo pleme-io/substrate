@@ -36,6 +36,8 @@ let
   cargoCi = builtins.readFile ../../../../.github/workflows/cargo-ci.yml;
   devshellCargoTest = builtins.readFile ../../../../.github/workflows/nix-devshell-cargo-test.yml;
   runnerResolve = builtins.readFile ../../../../.github/workflows/runner-resolve.yml;
+  rustBinaryRelease = builtins.readFile ../../../../.github/workflows/rust-binary-release.yml;
+  rustRelease = builtins.readFile ../../../../.github/workflows/rust-release.yml;
   resolvingWorkflows = map (f: builtins.readFile (../../../../.github/workflows + "/${f}.yml")) [
     "cargo-ci"
     "cargo-auto-release"
@@ -168,6 +170,15 @@ let
         "uses: ./.github/workflows/nix-devshell-cargo-test.yml\n    with:\n      devshell: \${{ inputs.devshell }}\n      manifest-path: \${{ inputs.manifest-path }}\n      test-args: \${{ inputs.test-args }}\n      fmt-check: \${{ inputs.fmt-check }}\n      devshell-args: \${{ inputs.devshell-args }}\n      cargo-test: \${{ inputs.cargo-test }}\n      nix-tests: false\n      token-source: \${{ inputs.token-source }}\n      runner: \${{ inputs.test-runner != '' && inputs.test-runner || inputs.runner }}\n"
         cargoCi)
       "the cargo-test job takes `test-runner` when set, else the caller's `runner:`")
+
+    (testHelpers.mkTest "release-binaries-build-with-nix-on-the-route-and-keep-the-matrix-valid"
+      (lib.hasInfix "        type: string\n        default: \"nix\"\n" rustBinaryRelease
+        && lib.hasInfix "    runs-on: \${{ inputs.builder == 'nix' && (inputs.runner" rustBinaryRelease
+        && lib.hasInfix "        if: inputs.builder == 'nix' && contains(matrix.target, '-linux-')\n        uses: pleme-io/actions/nix-rust-binary@main\n" rustBinaryRelease
+        && lib.hasInfix "        if: inputs.builder == 'nix' && contains(matrix.rust_target, '-linux-')\n        uses: pleme-io/actions/nix-rust-binary@main\n" rustRelease
+        && !(lib.hasInfix "PLEME_DARWIN_CI == 'on' && inputs.builder" rustBinaryRelease)
+        && !(lib.hasInfix "PLEME_DARWIN_CI == 'on' && inputs.builder" rustRelease))
+      "the release binaries build with nix on the route, the darwin legs are skipped by step, never by a matrix exclude: an exclude naming a key only the include list carries stops the run before any job (joeira run 47147863159)")
 
     (testHelpers.mkTest "cargo-ci-tests-run-as-nix-checks-and-cargo-test-is-off-by-default"
       (lib.hasInfix "      cargo-test:\n" cargoCi

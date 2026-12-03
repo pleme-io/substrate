@@ -48,7 +48,7 @@ on:
         type: string
         default: ""
       builder:
-        description: "nix (default since 2026-12-03): each linux leg is built by nix on the route's runners (plo) through pleme-io/actions/nix-rust-binary and substrate's rustBinaryPath, and the darwin legs are left out because no darwin builder serves the route. cargo: the runner-side cargo build on each matrix runner, as before."
+        description: "nix (default since 2026-12-03): each linux leg is built by nix on the route's runners (plo) through pleme-io/actions/nix-rust-binary and substrate's rustBinaryPath, and the darwin legs build nothing, because no darwin builder serves the route. cargo: the runner-side cargo build on each matrix runner, as before."
         type: string
         default: "nix"
       runOnTag:
@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && inputs.builder == 'cargo' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"slug":"darwin-arm64"},{"slug":"darwin-x86_64"}]') }}
         include:
           - slug: darwin-arm64
             # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
@@ -94,7 +94,7 @@ jobs:
           targets: ${{ matrix.rust_target }}
 
       - name: Build release binary (nix)
-        if: inputs.builder == 'nix'
+        if: inputs.builder == 'nix' && contains(matrix.rust_target, '-linux-')
         uses: pleme-io/actions/nix-rust-binary@main
         with:
           binary-name: ${{ inputs.crateName }}

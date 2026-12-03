@@ -207,8 +207,8 @@ on:
           route's runners (plo), through pleme-io/actions/nix-rust-binary and
           substrate's rustBinaryPath: static musl, or glibc for a GUI crate,
           the same verdict substrate's rust builders reach. Nothing compiles
-          outside the nix store, and the darwin legs are left out because no
-          darwin builder serves the route. cargo: the runner-side rustup
+          outside the nix store, and the darwin legs build nothing and attach
+          nothing, because no darwin builder serves the route. cargo: the runner-side rustup
           cargo build on each matrix os, as before.
         type: string
         default: "nix"
@@ -276,7 +276,7 @@ jobs:
           || (inputs.linux-libc == 'musl'
           && '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-musl","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]'
           || '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-gnu","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]')) }}
-        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && inputs.builder == 'cargo' && '[]' || '[{"os":"macos-latest"},{"os":"macos-15"},{"os":"macos-14"},{"os":"macos-13"}]') }}
+        exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"os":"macos-latest"},{"os":"macos-15"},{"os":"macos-14"},{"os":"macos-13"}]') }}
     runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.os }}
     steps:
       - id: token
@@ -356,7 +356,7 @@ jobs:
           sudo apt-get install -y ${{ inputs.system-deps }}
 
       - name: Build + stage (nix)
-        if: inputs.builder == 'nix'
+        if: inputs.builder == 'nix' && contains(matrix.target, '-linux-')
         uses: pleme-io/actions/nix-rust-binary@main
         with:
           binary-name: ${{ inputs.binary-name }}
@@ -501,7 +501,7 @@ jobs:
       # ── linux .tar.gz: binary + .desktop + icon + install.sh ────────
       - name: Assemble linux app package
         id: linapp
-        if: inputs.app-bundle && runner.os == 'Linux'
+        if: inputs.app-bundle && runner.os == 'Linux' && !(inputs.builder == 'nix' && !contains(matrix.target, '-linux-'))
         shell: bash
         env:
           APP_NAME:   ${{ inputs.app-name }}
@@ -582,7 +582,7 @@ jobs:
       # `artifact-set` collects this binary's legs by that prefix. Retention is
       # one day because these are intermediates: the merge deletes them.
       - name: Upload this leg's binary + checksum (artifact-only)
-        if: inputs.artifact-only
+        if: inputs.artifact-only && !(inputs.builder == 'nix' && !contains(matrix.target, '-linux-'))
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.binary-name }}-release-${{ matrix.suffix }}
@@ -595,7 +595,7 @@ jobs:
       # Only one of the two assemble steps ran on this leg, so one pair of
       # these paths is empty; upload-artifact skips empty path lines.
       - name: Upload this leg's app packages (artifact-only)
-        if: inputs.artifact-only && inputs.app-bundle
+        if: inputs.artifact-only && inputs.app-bundle && !(inputs.builder == 'nix' && !contains(matrix.target, '-linux-'))
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.binary-name }}-release-${{ matrix.suffix }}-app
@@ -612,7 +612,7 @@ jobs:
       # writes a GitHub Release, so a new release step without the guard fails
       # CI instead of publishing from artifact-only mode.
       - name: Attach binaries to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && !inputs.artifact-only
+        if: startsWith(github.ref, 'refs/tags/v') && !inputs.artifact-only && !(inputs.builder == 'nix' && !contains(matrix.target, '-linux-'))
         uses: softprops/action-gh-release@v2
         with:
           files: |
@@ -628,7 +628,7 @@ jobs:
             ${{ steps.macapp.outputs.zip }}
 
       - name: Attach linux app package to GitHub Release
-        if: inputs.app-bundle && runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/v') && !inputs.artifact-only
+        if: inputs.app-bundle && runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/v') && !inputs.artifact-only && !(inputs.builder == 'nix' && !contains(matrix.target, '-linux-'))
         uses: softprops/action-gh-release@v2
         with:
           files: |
