@@ -784,7 +784,7 @@ EOF2
           pkgs = import nixpkgs { inherit system; };
         in {
           selftest-cargo = pkgs.mkShell {
-            packages = [ pkgs.cargo pkgs.rustc ];
+            packages = [ pkgs.cargo pkgs.rustc pkgs.rustfmt ];
           };
 
           # ── release-gate ────────────────────────────────────────────────
