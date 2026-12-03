@@ -3,19 +3,21 @@ let
   lib = pkgs.lib;
   rootStr = toString root;
 
-  nixpkgsShim = builtins.toFile "nixpkgs-for-eval-suites.nix"
-    "args: import ${nixpkgs} (if args ? localSystem then args else { system = \"${system}\"; } // args)";
+  pinned = "eval-suite-checks:nixpkgs";
+
+  nixpkgsWithSystem = args: builtins.import nixpkgs (if args ? localSystem then args else { inherit system; } // args);
 
   scope = {
     __nixPath = [ ];
     __currentSystem = system;
     builtins = builtins // { currentSystem = system; };
     __findFile = _: name:
-      if name == "nixpkgs" then nixpkgsShim
+      if name == "nixpkgs" then pinned
       else if lib.hasPrefix "nixpkgs/" name then "${nixpkgs}/${lib.removePrefix "nixpkgs/" name}"
       else throw "eval-suite-checks: <${name}> has no pinned value; only nixpkgs is provided";
     import = p:
-      if lib.hasPrefix rootStr (toString p)
+      if builtins.isString p && p == pinned then nixpkgsWithSystem
+      else if lib.hasPrefix rootStr (toString p)
       then builtins.scopedImport scope p
       else builtins.import p;
   };
