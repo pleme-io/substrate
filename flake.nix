@@ -755,7 +755,7 @@ EOF2
             };
           }
         ) // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") (
-          (import ./lib/util/tests/eval-suite-checks.nix { inherit pkgs nixpkgs; root = self.outPath; }).checks
+          (import ./lib/util/tests/eval-suite-checks.nix { inherit pkgs nixpkgs; root = ./.; }).checks
           // {
             sdlc-flake-module =
               let
