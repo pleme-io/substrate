@@ -243,7 +243,7 @@ let
     # the empty subject set, a parser gap, and a directory-shaped generated
     # artifact. See the suite's own header.
     "build/rust/workspace-test-cache" = {
-      min = 5;
+      min = 7;
       verdict = fromPassedTotal (import ../build/rust/tests/workspace-test-cache-test.nix);
     };
     "build/rust/cargo-nix-tie" = {

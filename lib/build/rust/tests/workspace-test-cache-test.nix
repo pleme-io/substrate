@@ -17,6 +17,10 @@ let
       pred = (stub "wt-core/src/lib.rs").text or null == ""; }
     { label = "the skeleton carries no test target, so the seed compiles no member test";
       pred = !(lib.elem "wt-core/tests/dev_deps.rs" paths); }
+    { label = "a member's check is named rust-test-<directory>";
+      pred = cache.checkName "crates/wt-core" == "rust-test-wt-core"; }
+    { label = "the default others are the root entries no member lives under";
+      pred = cache.defaultOthers root == [ "Cargo.lock" "Cargo.toml" ]; }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;

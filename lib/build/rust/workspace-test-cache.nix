@@ -221,7 +221,43 @@ let
       '';
       passthru = { inherit closure skip; };
     });
+  checkName = member: "rust-test-${baseNameOf member}";
+
+  defaultOthers = root:
+    let
+      members = (lib.importTOML (root + "/Cargo.toml")).workspace.members;
+      tops = lib.unique (map (m: lib.head (lib.splitString "/" m)) members);
+    in
+    lib.attrNames (lib.filterAttrs
+      (n: _: !(lib.elem n (tops ++ [ "target" ".git" "result" ])))
+      (builtins.readDir root));
+
+  mkMemberChecks = pkgs: {
+    root,
+    name,
+    members ? (lib.importTOML (root + "/Cargo.toml")).workspace.members,
+    others ? defaultOthers root,
+    skip ? { },
+    env ? { },
+    nativeBuildInputs ? [ ],
+    buildInputs ? [ ],
+    seedNativeBuildInputs ? nativeBuildInputs,
+  }:
+    let
+      seed = mkTestSeed pkgs {
+        inherit root name members buildInputs;
+        nativeBuildInputs = seedNativeBuildInputs;
+      };
+      checkOf = member: lib.nameValuePair (checkName member) (mkMemberTests pkgs {
+        inherit root name member seed others env nativeBuildInputs buildInputs;
+        skip = skip.${baseNameOf member} or [ ];
+      });
+    in
+    {
+      inherit seed;
+      checks = lib.listToAttrs (map checkOf members);
+    };
 in
 {
-  inherit skeletonFiles closureOf mkTestSeed mkMemberTests;
+  inherit skeletonFiles closureOf mkTestSeed mkMemberTests checkName defaultOthers mkMemberChecks;
 }
