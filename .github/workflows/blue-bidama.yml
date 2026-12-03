@@ -61,7 +61,7 @@ jobs:
 
   ledger:
     needs: resolve
-    if: github.ref_type != 'tag' && (github.event.pull_request.base.sha != '' || (github.event.before != '' && github.event.before != '0000000000000000000000000000000000000000'))
+    if: github.ref_type != 'tag' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'))
     runs-on: ${{ needs.resolve.outputs.runner }}
     steps:
       - uses: actions/checkout@v4
