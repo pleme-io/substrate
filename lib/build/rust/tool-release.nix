@@ -354,7 +354,11 @@ let
   mkBinary = _targetName: targetInfo: let
     targetPkgs = targetInfo.pkgs;
     plemeCrateOverrides = plemeCrateOverridesFor _targetName;
-    consumerOverrides = targetPkgs.defaultCrateOverrides // plemeCrateOverrides // {
+    blueEnv = (import ./rust-test-checks.nix { inherit (hostPkgs) lib; }).lockEnv src;
+    blueOverrides = hostPkgs.lib.optionalAttrs (blueEnv != { }) {
+      blue-lang-pkg = attrs: ((plemeCrateOverrides.blue-lang-pkg or (_: { })) attrs) // blueEnv;
+    };
+    consumerOverrides = targetPkgs.defaultCrateOverrides // plemeCrateOverrides // blueOverrides // {
       ${crateKey} = attrs: {
         buildInputs = (attrs.buildInputs or [])
           ++ buildInputs
