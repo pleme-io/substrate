@@ -26,6 +26,14 @@ let
         lockFile = root + "/Cargo.lock";
         nativeBuildInputs = [ (import <nixpkgs> { }).cmake ];
       }).dontUseCmakeConfigure or false; }
+    { label = "a seed over pkgs carrying the fenix toolchain builds with it, never nixpkgs' rustc";
+      pred = let
+        p = import <nixpkgs> { };
+        inputs = (cache.common (p // { fenixRustToolchain = p.hello; }) { lockFile = root + "/Cargo.lock"; }).nativeBuildInputs;
+      in lib.elem p.hello inputs && !(lib.elem p.rustc inputs) && !(lib.elem p.cargo inputs); }
+    { label = "a seed over plain nixpkgs builds with nixpkgs' cargo and rustc";
+      pred = let p = import <nixpkgs> { }; inputs = (cache.common p { lockFile = root + "/Cargo.lock"; }).nativeBuildInputs;
+      in lib.elem p.rustc inputs && lib.elem p.cargo inputs; }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;

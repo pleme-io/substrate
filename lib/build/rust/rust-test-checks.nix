@@ -59,6 +59,30 @@ let
     then lib.unique (map (p: p.name) ((lib.importTOML (root + "/Cargo.lock")).package or [ ]))
     else [ ];
 
+  gitPin = root: name:
+    let
+      lock = root + "/Cargo.lock";
+      hit =
+        if builtins.pathExists lock
+        then lib.findFirst (p: p.name == name && lib.hasPrefix "git+" (p.source or "")) null ((lib.importTOML lock).package or [ ])
+        else null;
+      parts = lib.splitString "#" (lib.removePrefix "git+" hit.source);
+    in
+    if hit == null then null
+    else { url = lib.head (lib.splitString "?" (lib.head parts)); rev = lib.last parts; };
+
+  blueProject = pin: "${builtins.fetchGit { inherit (pin) url rev; allRefs = true; }}/nix/project.nix";
+
+  lockEnv = root:
+    let pin = gitPin root "blue-lang-pkg";
+    in
+    if pin == null then { }
+    else
+      let project = blueProject pin;
+      in lib.optionalAttrs (builtins.pathExists project) {
+        BLUE_EMBED_SOURCES = (import project { inherit lib; }).embedSources;
+      };
+
   resolve = pkgs: who: name:
     let path = lib.splitString "." name;
     in
@@ -113,7 +137,7 @@ let
       name = lib.strings.sanitizeDerivationName (if name != null then name else m.package.name or (baseNameOf (toString r)));
       members = membersFor r decl;
       skip = (decl.skip or { }) // skip;
-      env = (decl.env or { }) // env;
+      env = lockEnv r // (decl.env or { }) // env;
       nativeBuildInputs = lib.unique (found.nativeBuildInputs ++ nativeBuildInputs);
       buildInputs = lib.unique (found.buildInputs ++ buildInputs);
     };
@@ -160,5 +184,5 @@ let
     '';
 in
 {
-  inherit table knownFields asPath declOf inputsIn inputsFor membersFor mkRustTestChecks mkRustTestGate gateOver;
+  inherit table knownFields asPath declOf inputsIn inputsFor membersFor gitPin lockEnv mkRustTestChecks mkRustTestGate gateOver;
 }

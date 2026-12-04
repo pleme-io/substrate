@@ -20,6 +20,15 @@ let
   refused = v: !(builtins.tryEval (builtins.deepSeq v v)).success;
 
   assertions = [
+    { label = "a lock that pins blue-lang-pkg from git names the blue url and rev";
+      pred = rt.gitPin ./fixtures/rust-test-roots/blue-pin "blue-lang-pkg" == {
+        url = "https://github.com/pleme-io/blue";
+        rev = "360315a7e9c4fa892d52ef346b7aaeab2aa21776";
+      }; }
+    { label = "a branch query in a git source is not part of the url";
+      pred = (rt.gitPin ./fixtures/rust-test-roots/blue-pin "blue-lang-host").url == "https://github.com/pleme-io/blue"; }
+    { label = "a lock with no blue pin adds no environment";
+      pred = rt.lockEnv single == { } && rt.gitPin single "blue-lang-pkg" == null; }
     { label = "a single package is the member \".\"";
       pred = cache.membersOf single == [ "." ]; }
     { label = "a root package's check is named for its package";

@@ -153,7 +153,7 @@ let
     in
     {
       inherit cargoDeps;
-      nativeBuildInputs = [ pkgs.cargo pkgs.rustc pkgs.jq ] ++ nativeBuildInputs;
+      nativeBuildInputs = (if pkgs ? fenixRustToolchain then [ pkgs.fenixRustToolchain ] else [ pkgs.cargo pkgs.rustc ]) ++ [ pkgs.jq ] ++ nativeBuildInputs;
       buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ] ++ buildInputs;
       CARGO_TARGET_DIR = "target";
       CARGO_INCREMENTAL = "0";

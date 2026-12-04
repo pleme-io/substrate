@@ -1,0 +1,11 @@
+version = 4
+
+[[package]]
+name = "blue-lang-host"
+version = "0.0.192"
+source = "git+https://github.com/pleme-io/blue?branch=main#360315a7e9c4fa892d52ef346b7aaeab2aa21776"
+
+[[package]]
+name = "blue-lang-pkg"
+version = "0.0.192"
+source = "git+https://github.com/pleme-io/blue#360315a7e9c4fa892d52ef346b7aaeab2aa21776"
