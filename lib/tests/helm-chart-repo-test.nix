@@ -50,13 +50,13 @@ let
   }).fixture-oci-app;
   umbrella = packages.fixture-umbrella;
 
-  # The same derivation recipe, built in a second derivation two seconds later.
-  later = drv: drv.overrideAttrs (o: { buildCommand = "sleep 2\n" + o.buildCommand; });
+  # The same derivation recipe, built in a second derivation that waits for the
+  # first to finish and then two seconds more, so the two never share a clock second.
+  later = drv: drv.overrideAttrs (o: { after = drv; buildCommand = "sleep 2\n" + o.buildCommand; });
   appLater = later app;
 
   # CONTROL: what `helm package` alone produces (the pre-mkHelmChart builder).
-  rawPackage = extra: pkgs.runCommand "raw-helm-package${extra}" { nativeBuildInputs = [ pkgs.kubernetes-helm ]; } ''
-    ${lib.optionalString (extra != "") "sleep 2"}
+  rawPackage = pkgs.runCommand "raw-helm-package" { nativeBuildInputs = [ pkgs.kubernetes-helm ]; } ''
     export HOME="$TMPDIR"
     cp -r ${fx + "/fixture-lib"} lib && chmod -R u+w lib
     helm package lib --destination "$out" >/dev/null
@@ -144,7 +144,7 @@ pkgs.runCommand "helm-chart-repo-test"
     pass "hermetic: missing and wrong-version dependencies fail the build"
 
     # ── reproducible ──────────────────────────────────────────────────────
-    cmp -s ${rawPackage ""}/fixture-lib-0.2.0.tgz ${rawPackage "-later"}/fixture-lib-0.2.0.tgz \
+    cmp -s ${rawPackage}/fixture-lib-0.2.0.tgz ${later rawPackage}/fixture-lib-0.2.0.tgz \
       && fail "CONTROL: raw helm package was identical across builds; the comparison below could not see a difference"
     pass "control: raw helm package differs across two builds"
     a=$(sha256sum < "$appTgz" | cut -d' ' -f1)
