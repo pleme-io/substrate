@@ -154,6 +154,10 @@ let
         && !(lib.hasInfix "workflow_run" resolvePlacement))
       "the resolve job reaches a self-hosted label only on push, workflow_dispatch or schedule of a public repo; a pull request, from a fork or not, stays hosted")
 
+    (testHelpers.mkTest "runner-resolve-places-a-trusted-public-run-on-the-org-pool"
+      (lib.hasInfix "|| ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))\n        || 'ubuntu-latest'\n" resolvePlacement)
+      "a public push, dispatch or schedule run places its resolve job on the org pool and its shared nix store; only what no trusted event names falls through to GitHub-hosted")
+
     (testHelpers.mkTest "runner-resolve-placement-holds-the-lease-both-ways"
       (lib.hasInfix "fromJSON(github.run_id) > fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').from\n" resolvePlacement
         && lib.hasInfix "fromJSON(github.run_id) < fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').until\n" resolvePlacement)

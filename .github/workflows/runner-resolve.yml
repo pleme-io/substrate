@@ -43,6 +43,7 @@ on:
 jobs:
   resolve:
     name: resolve runner
+    # runner-policy: allow a pull request, merge_group or workflow_run resolve job stays hosted; only push, dispatch and schedule reach the pool
     runs-on: >-
       ${{
         inputs.runner != '' && inputs.runner
@@ -54,7 +55,9 @@ jobs:
           && fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').queued >= fromJSON(inputs.overflow-threshold || vars.RUNNER_OVERFLOW_THRESHOLD || '10')
           && fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').idle[github.repository][inputs.overflow-runner || vars.RUNNER_OVERFLOW_RUNNER || 'pleme-public-build'] > 0
         ) && (inputs.overflow-runner || vars.RUNNER_OVERFLOW_RUNNER || 'pleme-public-build')
-        || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))
+        || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private'))
+        || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))
+        || 'ubuntu-latest'
       }}
     outputs:
       runner: ${{ steps.resolve.outputs.runner }}
