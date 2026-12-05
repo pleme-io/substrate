@@ -1,0 +1,4 @@
+{ lib }:
+{
+  embedSources = "/embedded";
+}

@@ -79,9 +79,11 @@ let
     if pin == null then { }
     else
       let project = blueProject pin;
-      in lib.optionalAttrs (builtins.pathExists project) {
-        BLUE_EMBED_SOURCES = (import project { inherit lib; }).embedSources;
-      };
+      in lib.optionalAttrs (builtins.pathExists project) (projectEnv project);
+
+  projectEnv = project:
+    let p = import project { inherit lib; };
+    in lib.optionalAttrs (p ? embedSources) { BLUE_EMBED_SOURCES = p.embedSources; };
 
   resolve = pkgs: who: name:
     let path = lib.splitString "." name;
@@ -184,5 +186,5 @@ let
     '';
 in
 {
-  inherit table knownFields asPath declOf inputsIn inputsFor membersFor gitPin lockEnv mkRustTestChecks mkRustTestGate gateOver;
+  inherit table knownFields asPath declOf inputsIn inputsFor membersFor gitPin lockEnv projectEnv mkRustTestChecks mkRustTestGate gateOver;
 }

@@ -29,6 +29,10 @@ let
       pred = (rt.gitPin ./fixtures/rust-test-roots/blue-pin "blue-lang-host").url == "https://github.com/pleme-io/blue"; }
     { label = "a lock with no blue pin adds no environment";
       pred = rt.lockEnv single == { } && rt.gitPin single "blue-lang-pkg" == null; }
+    { label = "a pinned blue whose project names embedSources sets BLUE_EMBED_SOURCES";
+      pred = rt.projectEnv ./fixtures/blue-projects/with-embed.nix == { BLUE_EMBED_SOURCES = "/embedded"; }; }
+    { label = "a pinned blue whose project predates embedSources adds no environment";
+      pred = rt.projectEnv ./fixtures/blue-projects/without-embed.nix == { }; }
     { label = "a single package is the member \".\"";
       pred = cache.membersOf single == [ "." ]; }
     { label = "a root package's check is named for its package";
