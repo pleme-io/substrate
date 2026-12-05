@@ -856,7 +856,7 @@
 (defworkflow runner-resolve
   :file      "runner-resolve.yml"
   :pattern   other
-  :inputs    (runner public-runner-default overflow-runner overflow-threshold pressure)
+  :inputs    (runner public-runner-default light-runner overflow-runner overflow-threshold pressure)
   :outputs   (runner provenance overflow)
   :secrets   ()
   :consumers 8)

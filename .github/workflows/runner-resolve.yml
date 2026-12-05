@@ -1,7 +1,7 @@
 name: runner-resolve
 
 # Reusable workflow: resolve the runs-on label for a job: an explicit label
-# wins, then the overflow tier (a trusted public job moves to a self-hosted
+# wins, then the light lane while it is online, then the overflow tier (a trusted public job moves to a self-hosted
 # pool when the hosted backlog passes a threshold), then the public default.
 # Consumer usage: `uses: pleme-io/substrate/.github/workflows/runner-resolve.yml@main`
 # and read `needs.<job>.outputs.runner`.
@@ -15,6 +15,10 @@ on:
         default: ""
       public-runner-default:
         description: "The label a trusted public caller resolves to when nothing else names one. Empty reads vars.RUNNER_PUBLIC_DEFAULT, then pleme-public-org (plo's org runners); a fork head still resolves to the untrusted default."
+        type: string
+        default: ""
+      light-runner:
+        description: "The label of the light lane: runners outside the build wall with no nix-daemon, for jobs that only route. The resolve job runs there while the pressure snapshot's lease holds and shows it online (online[label] > 0), for a private repo or a public push, dispatch or schedule; otherwise it takes the placement below. Empty reads vars.RUNNER_LIGHT, then pleme-light."
         type: string
         default: ""
       overflow-runner:
@@ -47,6 +51,12 @@ jobs:
     runs-on: >-
       ${{
         inputs.runner != '' && inputs.runner
+        || (
+          (github.event.repository.private || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+          && fromJSON(github.run_id) > fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').from
+          && fromJSON(github.run_id) < fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').until
+          && fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').online[inputs.light-runner || vars.RUNNER_LIGHT || 'pleme-light'] > 0
+        ) && (inputs.light-runner || vars.RUNNER_LIGHT || 'pleme-light')
         || (
           (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
           && !github.event.repository.private

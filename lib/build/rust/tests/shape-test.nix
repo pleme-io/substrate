@@ -158,6 +158,16 @@ let
       (lib.hasInfix "|| ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))\n        || 'ubuntu-latest'\n" resolvePlacement)
       "a public push, dispatch or schedule run places its resolve job on the org pool and its shared nix store; only what no trusted event names falls through to GitHub-hosted")
 
+    (testHelpers.mkTest "runner-resolve-places-the-resolve-job-on-the-light-lane-while-it-is-online"
+      (let
+        light = "        || (\n          (github.event.repository.private || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')\n          && fromJSON(github.run_id) > fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').from\n          && fromJSON(github.run_id) < fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').until\n          && fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').online[inputs.light-runner || vars.RUNNER_LIGHT || 'pleme-light'] > 0\n        ) && (inputs.light-runner || vars.RUNNER_LIGHT || 'pleme-light')\n";
+        parts = lib.splitString light resolvePlacement;
+      in
+        builtins.length parts == 2
+        && lib.hasSuffix "inputs.runner != '' && inputs.runner\n" (builtins.head parts)
+        && lib.hasInfix "RUNNER_OVERFLOW_RUNNER" (lib.last parts))
+      "the resolve job only routes, so it runs on plo's light lane (pleme-light, outside the build wall, no nix-daemon) right after an explicit runner and before every build pool, and only while the snapshot's lease holds and shows that lane online; a fork head never reaches it, and an offline lane falls through to the placement below it")
+
     (testHelpers.mkTest "runner-resolve-placement-holds-the-lease-both-ways"
       (lib.hasInfix "fromJSON(github.run_id) > fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').from\n" resolvePlacement
         && lib.hasInfix "fromJSON(github.run_id) < fromJSON(inputs.pressure || vars.RUNNER_PRESSURE || '{}').until\n" resolvePlacement)
