@@ -653,6 +653,7 @@ jobs:
     # after which every private repo's release path failed INSTANTLY with
     # zero steps — which reads as "autobump/autorelease is broken" rather
     # than "billing blocked". Public callers keep the exact label they had.
+    # runner-policy: allow the cargo builder's glibc baseline needs the oldest hosted image, ubuntu-22.04
     runs-on: ${{ inputs.builder == 'nix' && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-22.04') }}
     steps:
       # Artifact-only mode skips the dedicated baseline upload and reads the

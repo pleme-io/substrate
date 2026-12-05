@@ -127,7 +127,7 @@ jobs:
   green_evidence:
     name: supported devShell -> cargo reports tests executed
     if: inputs.cargo
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -156,7 +156,7 @@ jobs:
 
   nix_evidence:
     name: per-crate nix checks from this checkout -> 1 test passed
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -174,7 +174,7 @@ jobs:
 
   nix_red:
     name: per-crate nix checks refuse fewer tests than min-passed
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -200,7 +200,7 @@ jobs:
   # ── RED: the gate fails, loudly and actionably, on a broken subject ────
   red:
     name: broken devShell -> preflight refuses (deliberate break)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -246,7 +246,7 @@ jobs:
     name: both directions observed
     needs: [green, green_evidence, nix_evidence, nix_red, red]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - name: Require every direction to have actually succeeded
         run: |

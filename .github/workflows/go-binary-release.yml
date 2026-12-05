@@ -241,7 +241,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, goos: linux, goarch: amd64 }
+          - { os: "${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}", goos: linux, goarch: amd64 }
           - { os: macos-latest, goos: darwin, goarch: arm64 }
         exclude: ${{ fromJSON(vars.PLEME_DARWIN_CI == 'on' && '[]' || '[{"os":"macos-latest"}]') }}
     runs-on: ${{ matrix.os }}

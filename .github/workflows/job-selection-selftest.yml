@@ -44,7 +44,7 @@ permissions:
 jobs:
   selection:
     name: 'selection · every table in .github/workflows'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -63,7 +63,7 @@ jobs:
   # tools/artifact-only-guard.tlisp.
   artifact-only-guard:
     name: 'artifact-only · no release step is reachable'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,7 +73,7 @@ jobs:
 
   workflow-wiring:
     name: 'workflow wiring · outputs resolve, the publish App reaches registry-login'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - uses: actions/checkout@v4
 

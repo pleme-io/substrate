@@ -83,7 +83,7 @@ on:
 jobs:
   estante-loaders:
     name: estante — loader + verifier eval tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -110,7 +110,7 @@ jobs:
 
   rust-overrides:
     name: rust — crate-override + quirk-apply eval tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -238,7 +238,7 @@ jobs:
 
   go-package-graph:
     name: go — gen-gomod M1 per-package interpreter eval tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -269,7 +269,7 @@ jobs:
     # failure legible, and matches the one-expression-per-step shape the
     # three jobs above already use.
     name: infra + util + rust — flake `checks` suites
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -475,7 +475,7 @@ jobs:
 
   types-kube-suites:
     name: types + kube — eval suites
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -515,7 +515,7 @@ jobs:
 
   hm-util-suites:
     name: hm + util — eval suites
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -545,7 +545,7 @@ jobs:
 
   infra-suites:
     name: infra — eval suites
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -587,7 +587,7 @@ jobs:
 
   build-suites:
     name: build — shared + nixos + rust + go eval suites
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
