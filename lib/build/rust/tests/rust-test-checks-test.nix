@@ -33,6 +33,9 @@ let
       pred = rt.projectEnv ./fixtures/blue-projects/with-embed.nix == { BLUE_EMBED_SOURCES = "/embedded"; }; }
     { label = "a pinned blue whose project predates embedSources adds no environment";
       pred = rt.projectEnv ./fixtures/blue-projects/without-embed.nix == { }; }
+    { label = "a crate's checks link the seed unless the workspace selects the full copy";
+      pred = lib.all (c: c.seedMode == "link") (lib.attrValues singleChecks)
+        && lib.all (c: c.seedMode == "copy") (lib.attrValues (rt.mkRustTestChecks pkgs { root = single; seedMode = "copy"; }).checks); }
     { label = "a single package is the member \".\"";
       pred = cache.membersOf single == [ "." ]; }
     { label = "a root package's check is named for its package";

@@ -7,9 +7,9 @@
 # The seed compiles every member's test profile once over a skeleton of the
 # workspace: each member's manifest with stub targets, so the registry graph
 # is compiled for exactly the feature sets each `cargo test -p <member>`
-# resolves, and nothing else. A member's check copies the seed's target
-# directory and runs `cargo test -p <member>` over the real sources of the
-# members it reaches (normal, build and dev path dependencies) with every
+# resolves, and nothing else. A member's check links the seed's target
+# directory (seedMode "copy" copies it whole) and runs `cargo test -p
+# <member>` over the real sources of the members it reaches (normal, build and dev path dependencies) with every
 # other member left a stub, so its derivation hash moves only when its
 # closure, the lock or the non-member files change. An unchanged member's
 # check is already in the store: no pipeline compiles or runs it again.
@@ -224,6 +224,12 @@ let
 
   allMemberNames = root: map (memberName root) (membersOf root);
 
+  nonRegistryNames = lockFile: root:
+    lib.subtractLists (allMemberNames root)
+      (lib.unique (map (p: p.name) (lib.filter (p: !(p ? checksum)) (lockPackages lockFile))));
+
+  fingerprintGlobs = names: lib.concatMapStringsSep " " (n: "\"$CARGO_TARGET_DIR\"/debug/.fingerprint/${n}-*") names;
+
   ignoredTops = [ "target" ".git" "result" ".direnv" ".devenv" ];
 
   rootEntries = root:
@@ -264,8 +270,43 @@ let
     preCheck ? "",
     testArgs ? [ ],
     patches ? null,
+    seedMode ? "link",
   }:
     let
+      seedPhase = {
+        copy = ''
+          cp -a ${seed}/target/. "$CARGO_TARGET_DIR"/
+          chmod -R u+w "$CARGO_TARGET_DIR"
+          stamp="$TMPDIR/seed-stamp"
+          touch "$stamp"
+          find "$CARGO_TARGET_DIR" -exec touch -h -r "$stamp" {} +
+        '';
+        link = ''
+          cp -as ${seed}/target/. "$CARGO_TARGET_DIR"/
+          find "$CARGO_TARGET_DIR" -type d -exec chmod u+w {} +
+          dest="$PWD/$CARGO_TARGET_DIR"
+          (cd ${seed}/target && find . ./debug -maxdepth 1 -type f -exec cp --parents --remove-destination --preserve=timestamps --no-preserve=mode -t "$dest" {} +)
+          unitPaths() {
+            for unit in "$@"; do
+              [ -e "$unit" ] || continue
+              h=''${unit##*-}
+              for p in "$dest"/debug/.fingerprint/*-"$h" "$dest"/debug/deps/*-"$h" "$dest"/debug/deps/*-"$h".* "$dest"/debug/build/*-"$h" "$dest"/debug/examples/*-"$h" "$dest"/debug/examples/*-"$h".*; do
+                if [ -L "$p" ] || [ -e "$p" ]; then units+=("$p"); fi
+              done
+            done
+          }
+          units=()
+          unitPaths ${fingerprintGlobs (allMemberNames root)}
+          [ ''${#units[@]} -eq 0 ] || rm -rf "''${units[@]}"
+          units=()
+          unitPaths ${fingerprintGlobs (nonRegistryNames lockFile root)}
+          for p in "''${units[@]}"; do
+            rm -rf "$p"
+            cp -r --preserve=timestamps --no-preserve=mode "${seed}/target/''${p#"$dest"/}" "$p"
+          done
+        '';
+      };
+      seedSetup = seedPhase.${seedMode} or (throw "substrate/rust-tests: seedMode is \"link\" (the seed's target linked, member units rebuilt) or \"copy\" (the whole seed target copied); got \"${toString seedMode}\"");
       patchCrates = if patches == null then { } else patches.crates;
       patchNames = lib.attrNames patchCrates;
       patchToml = pkgs.writeText "cargo-patch.toml" (''
@@ -305,11 +346,7 @@ let
       configurePhase = ''
         runHook preConfigure
         mkdir -p "$CARGO_TARGET_DIR"
-        cp -a ${seed}/target/. "$CARGO_TARGET_DIR"/
-        chmod -R u+w "$CARGO_TARGET_DIR"
-        stamp="$TMPDIR/seed-stamp"
-        touch "$stamp"
-        find "$CARGO_TARGET_DIR" -exec touch -h -r "$stamp" {} +
+        ${seedSetup}
         ${lib.concatMapStringsSep "\n" (n: "rm -rf \"$CARGO_TARGET_DIR\"/debug/.fingerprint/${n}-*") (allMemberNames root)}
         export HOME="$TMPDIR/home"
         mkdir -p "$HOME"
@@ -330,7 +367,7 @@ let
         jq -n --argjson passed "$passed" --argjson receipt ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} '$receipt + { passed: $passed }' > "$out/receipt.json"
         runHook postInstall
       '';
-      passthru = { inherit closure skip sources testArgs; patched = patchNames; };
+      passthru = { inherit closure skip sources testArgs seedMode; patched = patchNames; };
     });
 
   checkName = member: "rust-test-${baseNameOf member}";
@@ -357,6 +394,7 @@ let
     nativeBuildInputs ? [ ],
     buildInputs ? [ ],
     seedNativeBuildInputs ? nativeBuildInputs,
+    seedMode ? "link",
   }:
     let
       seed = mkTestSeed pkgs {
@@ -364,7 +402,7 @@ let
         nativeBuildInputs = seedNativeBuildInputs;
       };
       checkOf = member: lib.nameValuePair (checkNameIn root member) (mkMemberTests pkgs {
-        inherit root name member seed env nativeBuildInputs buildInputs;
+        inherit root name member seed env nativeBuildInputs buildInputs seedMode;
         others = others ++ reads.${crateKey root member} or [ ];
         skip = skip.${crateKey root member} or [ ];
       });
@@ -375,5 +413,5 @@ let
     };
 in
 {
-  inherit common lockClosure missingCrates membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
+  inherit common lockClosure missingCrates nonRegistryNames membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
 }

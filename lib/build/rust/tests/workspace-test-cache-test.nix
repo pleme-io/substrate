@@ -13,6 +13,10 @@ let
     seed = pkgs.emptyDirectory;
   } // extra);
   plain = memberWith { };
+  copied = memberWith { seedMode = "copy"; };
+  seedDir = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
+  fullCopy = "cp -a ${seedDir}/target/. ";
+  has = needle: hay: lib.hasInfix needle (builtins.unsafeDiscardStringContext hay);
   patched = memberWith {
     testArgs = [ "--test" "dev_deps" ];
     patches = { inherit root; crates = { wt-devonly = "wt-devonly"; }; };
@@ -105,6 +109,22 @@ let
         == (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; }).drvPath; }
     { label = "the closure of a patched crate walks its lock entries, and only them";
       pred = map (p: p.name) (cache.lockClosure widerLock [ "wt-devonly" ]) == [ "wt-devonly" "itoa" ]; }
+    { label = "a member check links the seed's target by default, never copying the whole seed";
+      pred = plain.seedMode == "link"
+        && has "cp -as ${seedDir}/target/. " plain.configurePhase
+        && !(has fullCopy plain.configurePhase); }
+    { label = "every check mkMemberChecks makes links the seed by default";
+      pred = lib.all (c: c.seedMode == "link" && !(has "cp -a /nix/store/" c.configurePhase))
+        (lib.attrValues (cache.mkMemberChecks pkgs { inherit root; name = "fixture"; }).checks); }
+    { label = "a linked seed drops each member's units and makes the non-registry crates' units writable";
+      pred = has "rm -rf \"\${units[@]}\"" plain.configurePhase
+        && has "cp -r --preserve=timestamps --no-preserve=mode" plain.configurePhase; }
+    { label = "the full seed copy stays selectable as seedMode = \"copy\"";
+      pred = copied.seedMode == "copy" && has fullCopy copied.configurePhase; }
+    { label = "a seed mode that is neither link nor copy is refused";
+      pred = !(builtins.tryEval (memberWith { seedMode = "overlay"; }).configurePhase).success; }
+    { label = "the non-registry crates are the lock's packages with no checksum, members excepted";
+      pred = cache.nonRegistryNames widerLock root == [ "unrelated" ]; }
     { label = "test arguments select the targets of the member's run";
       pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core --test dev_deps -- " patched.buildPhase; }
   ];

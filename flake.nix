@@ -245,6 +245,8 @@ EOF2
           # Imported once: three checks below read three faces of one suite.
           rustWorkspaceTests =
             import ./lib/build/rust/tests/workspace-tests-test.nix { inherit pkgs; };
+          rustTestSeed =
+            import ./lib/build/rust/tests/workspace-test-cache-e2e.nix { inherit pkgs; };
         in {
           iroha =
             (import ./lib/iroha { lib = nixpkgs.lib; }).tests.asCheck pkgs;
@@ -461,6 +463,9 @@ EOF2
           test-runtime-libs = testRuntimeLibsCheck;
           rust-workspace-tests-e2e = rustWorkspaceTests.e2e;
           rust-workspace-tests-negative-control = rustWorkspaceTests.negativeControl;
+          rust-test-seed-link = rustTestSeed.link;
+          rust-test-seed-copy-refused = rustTestSeed.copyRefused;
+          rust-test-seed-link-red = rustTestSeed.failingTestFails;
 
           # ── The "did the gate have anything to build?" gate ────────────
           # Policy consumed by `.github/workflows/cargo-ci.yml` via
