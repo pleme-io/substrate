@@ -34,6 +34,9 @@ let
     { label = "a seed over plain nixpkgs builds with nixpkgs' cargo and rustc";
       pred = let p = import <nixpkgs> { }; inputs = (cache.common p { lockFile = root + "/Cargo.lock"; }).nativeBuildInputs;
       in lib.elem p.rustc inputs && lib.elem p.cargo inputs; }
+    { label = "a member's check runs every test binary, so one red run names every failing one";
+      pred = lib.all (c: lib.hasInfix "cargo test --frozen --no-fail-fast -p " c.buildPhase)
+        (lib.attrValues (cache.mkMemberChecks (import <nixpkgs> { }) { inherit root; name = "fixture"; }).checks); }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;

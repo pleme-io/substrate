@@ -248,7 +248,7 @@ let
         runHook preBuild
         ${preCheck}
         set -o pipefail
-        cargo test --frozen -p ${pkg} -- ${lib.escapeShellArgs skipArgs} 2>&1 | tee "$TMPDIR/test.log"
+        cargo test --frozen --no-fail-fast -p ${pkg} -- ${lib.escapeShellArgs skipArgs} 2>&1 | tee "$TMPDIR/test.log"
         passed=0
         for n in $(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' "$TMPDIR/test.log"); do passed=$((passed + n)); done
         runHook postBuild
