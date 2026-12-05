@@ -49,6 +49,12 @@ let
       pred = lib.elem pkgs.protobuf singleInputs.nativeBuildInputs; }
     { label = "git is a default native input";
       pred = lib.elem pkgs.git singleInputs.nativeBuildInputs; }
+    { label = "a crate's declared reads join its test source beside its closure";
+      pred = lib.elem "crates/b" globChecks.rust-test-a.sources && !(lib.elem "crates/b" globChecks.rust-test-a.closure); }
+    { label = "a read the workspace does not have is refused";
+      pred = refused (rt.readsOf glob { reads = { a = [ "crates/nope" ]; }; }); }
+    { label = "reads that are not a list of paths are refused";
+      pred = refused (rt.readsOf glob { reads = { a = "crates/b"; }; }); }
     { label = "a member off without a reason is refused";
       pred = refused (rt.membersFor glob { off = [ { member = "crates/b"; } ]; }); }
     { label = "the lockfile path emits the per-crate checks by default";

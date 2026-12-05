@@ -213,9 +213,10 @@ let
     let
       closure = closureOf root member;
       skeleton = writeSkeleton pkgs root name;
+      sources = sourcePaths root (closure ++ others);
       real = lib.fileset.toSource {
         inherit root;
-        fileset = lib.fileset.unions (map (p: root + "/${p}") (sourcePaths root (closure ++ others)));
+        fileset = lib.fileset.unions (map (p: root + "/${p}") sources);
       };
       pkg = memberName root member;
       skipArgs = lib.concatMap (s: [ "--skip" s ]) skip;
@@ -258,7 +259,7 @@ let
         jq -n --argjson passed "$passed" --argjson receipt ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} '$receipt + { passed: $passed }' > "$out/receipt.json"
         runHook postInstall
       '';
-      passthru = { inherit closure skip; };
+      passthru = { inherit closure skip sources; };
     });
 
   checkName = member: "rust-test-${baseNameOf member}";
@@ -280,6 +281,7 @@ let
     members ? membersOf root,
     others ? defaultOthers root,
     skip ? { },
+    reads ? { },
     env ? { },
     nativeBuildInputs ? [ ],
     buildInputs ? [ ],
@@ -291,7 +293,8 @@ let
         nativeBuildInputs = seedNativeBuildInputs;
       };
       checkOf = member: lib.nameValuePair (checkNameIn root member) (mkMemberTests pkgs {
-        inherit root name member seed others env nativeBuildInputs buildInputs;
+        inherit root name member seed env nativeBuildInputs buildInputs;
+        others = others ++ reads.${crateKey root member} or [ ];
         skip = skip.${crateKey root member} or [ ];
       });
     in

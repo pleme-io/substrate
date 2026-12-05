@@ -36,7 +36,7 @@ let
 
   defaultNative = [ "git" ];
 
-  knownFields = [ "native-build-inputs" "build-inputs" "skip" "env" "off" ];
+  knownFields = [ "native-build-inputs" "build-inputs" "skip" "env" "off" "reads" ];
 
   asPath = root:
     if builtins.isPath root then root
@@ -115,6 +115,18 @@ let
         else o.member)
       (decl.off or [ ]);
 
+  readsOf = root: decl:
+    lib.mapAttrs
+      (crate: paths:
+        if !(builtins.isList paths) || !(lib.all builtins.isString paths)
+        then throw "substrate/rust-tests: ${toString root} metadata.substrate.tests.reads.${crate} is a list of workspace paths its tests read beyond the crates they depend on (\".\" is the whole tree)"
+        else map
+          (p:
+            if p == "." || builtins.pathExists (root + "/${p}") then p
+            else throw "substrate/rust-tests: ${toString root} metadata.substrate.tests.reads.${crate} names `${p}`, which the workspace does not have")
+          paths)
+      (decl.reads or { });
+
   membersFor = root: decl:
     let off = offOf root decl;
     in lib.filter (m: !(lib.elem m off)) (cache.membersOf root);
@@ -139,6 +151,7 @@ let
       name = lib.strings.sanitizeDerivationName (if name != null then name else m.package.name or (baseNameOf (toString r)));
       members = membersFor r decl;
       skip = (decl.skip or { }) // skip;
+      reads = readsOf r decl;
       env = lockEnv r // (decl.env or { }) // env;
       nativeBuildInputs = lib.unique (found.nativeBuildInputs ++ nativeBuildInputs);
       buildInputs = lib.unique (found.buildInputs ++ buildInputs);
@@ -186,5 +199,5 @@ let
     '';
 in
 {
-  inherit table knownFields asPath declOf inputsIn inputsFor membersFor gitPin lockEnv projectEnv mkRustTestChecks mkRustTestGate gateOver;
+  inherit table knownFields asPath declOf inputsIn inputsFor readsOf membersFor gitPin lockEnv projectEnv mkRustTestChecks mkRustTestGate gateOver;
 }

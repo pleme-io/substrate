@@ -9,6 +9,7 @@ exclude = ["crates/skipped"]
 
 [workspace.metadata.substrate.tests]
 off = [{ member = "crates/b", reason = "fixture: a member turned off with its reason" }]
+reads = { a = ["crates/b"] }
 
 [dependencies]
 rt-a = { path = "crates/a" }
