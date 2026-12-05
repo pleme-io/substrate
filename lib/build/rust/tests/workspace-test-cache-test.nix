@@ -118,7 +118,10 @@ let
         (lib.attrValues (cache.mkMemberChecks pkgs { inherit root; name = "fixture"; }).checks); }
     { label = "a linked seed drops each member's units and makes the non-registry crates' units writable";
       pred = has "rm -rf \"\${units[@]}\"" plain.configurePhase
-        && has "cp -r --preserve=timestamps --no-preserve=mode" plain.configurePhase; }
+        && has "cp -r --preserve=mode,timestamps" plain.configurePhase
+        && has "chmod -R u+w \"$p\"" plain.configurePhase; }
+    { label = "a copied non-registry unit keeps its mode, so its build script stays executable";
+      pred = !(has "cp -r --preserve=timestamps --no-preserve=mode" plain.configurePhase); }
     { label = "the full seed copy stays selectable as seedMode = \"copy\"";
       pred = copied.seedMode == "copy" && has fullCopy copied.configurePhase; }
     { label = "a seed mode that is neither link nor copy is refused";

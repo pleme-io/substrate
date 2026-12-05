@@ -466,6 +466,7 @@ EOF2
           rust-test-seed-link = rustTestSeed.link;
           rust-test-seed-copy-refused = rustTestSeed.copyRefused;
           rust-test-seed-link-red = rustTestSeed.failingTestFails;
+          rust-test-seed-link-build-script = rustTestSeed.linkBuildScript;
 
           # ── The "did the gate have anything to build?" gate ────────────
           # Policy consumed by `.github/workflows/cargo-ci.yml` via

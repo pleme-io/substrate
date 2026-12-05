@@ -28,9 +28,46 @@ let
         fi
       '';
     });
+  gitRoot = ./fixtures/seed-git-build;
+  gitRev = "1111111111111111111111111111111111111111";
+  gitVendor = pkgs.runCommand "wb-cargo-vendor-dir" { } ''
+    mkdir -p "$out/.cargo"
+    cp -r ${./fixtures/seed-git-build-dep} "$out/wb-build-0.1.0"
+    chmod -R u+w "$out/wb-build-0.1.0"
+    printf '{"files":{},"package":null}' > "$out/wb-build-0.1.0/.cargo-checksum.json"
+    cat > "$out/.cargo/config.toml" <<EOF
+    [source.crates-io]
+    replace-with = "vendored-sources"
+
+    [source.vendored-sources]
+    directory = "cargo-vendor-dir"
+
+    [source."git+https://example.invalid/wb-build?rev=${gitRev}"]
+    git = "https://example.invalid/wb-build"
+    rev = "${gitRev}"
+    replace-with = "vendored-sources"
+    EOF
+  '';
+  gitSeed = cache.mkTestSeed pkgs {
+    root = gitRoot;
+    members = cache.membersOf gitRoot;
+    name = "wb-seed-e2e";
+    vendorDir = gitVendor;
+  };
+  gitBuildScript = seedMode: cache.mkMemberTests pkgs {
+    inherit seedMode;
+    root = gitRoot;
+    name = "wb-seed-e2e";
+    member = "wb-core";
+    seed = gitSeed;
+    vendorDir = gitVendor;
+    env.WB_FLAVOUR = "check";
+  };
 in
 {
   link = measured { seedMode = "link"; };
+
+  linkBuildScript = gitBuildScript "link";
 
   copyRefused = pkgs.testers.testBuildFailure' {
     drv = measured { seedMode = "copy"; };

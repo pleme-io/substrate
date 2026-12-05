@@ -193,11 +193,12 @@ let
     roots = lib.attrNames patches.crates;
   };
 
-  common = pkgs: { lockFile, extraLocks ? [ ], nativeBuildInputs ? [ ], buildInputs ? [ ] }:
+  common = pkgs: { lockFile, extraLocks ? [ ], nativeBuildInputs ? [ ], buildInputs ? [ ], vendorDir ? null }:
     let
       missing = missingCrates lockFile extraLocks;
       cargoDeps =
-        if missing == [ ]
+        if vendorDir != null then vendorDir
+        else if missing == [ ]
         then vendorOf pkgs lockFile
         else pkgs.symlinkJoin {
           name = "cargo-vendor-dir-joined";
@@ -238,8 +239,8 @@ let
   sourcePaths = root: rels:
     lib.unique (lib.concatMap (p: if p == "." then rootEntries root else [ p ]) rels);
 
-  mkTestSeed = pkgs: { root, name, members, lockFile ? root + "/Cargo.lock", nativeBuildInputs ? [ ], buildInputs ? [ ], patches ? null }:
-    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; extraLocks = patchLocks patches; }) // {
+  mkTestSeed = pkgs: { root, name, members, lockFile ? root + "/Cargo.lock", nativeBuildInputs ? [ ], buildInputs ? [ ], patches ? null, vendorDir ? null }:
+    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs vendorDir; extraLocks = patchLocks patches; }) // {
       pname = "${name}-test-seed";
       version = "0";
       src = writeSkeleton pkgs root name;
@@ -271,6 +272,7 @@ let
     testArgs ? [ ],
     patches ? null,
     seedMode ? "link",
+    vendorDir ? null,
   }:
     let
       seedPhase = {
@@ -302,7 +304,8 @@ let
           unitPaths ${fingerprintGlobs (nonRegistryNames lockFile root)}
           for p in "''${units[@]}"; do
             rm -rf "$p"
-            cp -r --preserve=timestamps --no-preserve=mode "${seed}/target/''${p#"$dest"/}" "$p"
+            cp -r --preserve=mode,timestamps "${seed}/target/''${p#"$dest"/}" "$p"
+            chmod -R u+w "$p"
           done
         '';
       };
@@ -339,7 +342,7 @@ let
         cp -a ${real}/. "$out"/
       '';
     in
-    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; extraLocks = patchLocks patches; }) // env // {
+    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs vendorDir; extraLocks = patchLocks patches; }) // env // {
       pname = "${lib.strings.sanitizeDerivationName pkg}-rust-test${lib.optionalString (patches != null) "-patched"}";
       version = "0";
       inherit src;

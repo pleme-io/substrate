@@ -447,6 +447,9 @@ jobs:
       - name: checks.rust-test-seed-link-red (lib/build/rust)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-test-seed-link-red'
 
+      - name: checks.rust-test-seed-link-build-script (lib/build/rust — a git dep's build script reruns in link mode)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-test-seed-link-build-script'
+
       - name: checks.claude-md-gate (lib/util — the size gate's own suite)
         run: nix build --no-link -L '.#checks.x86_64-linux.claude-md-gate'
 
