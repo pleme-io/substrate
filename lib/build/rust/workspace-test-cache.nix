@@ -144,12 +144,65 @@ let
       ${lib.concatMapStringsSep "\n" line files}
     '';
 
-  common = pkgs: { lockFile, nativeBuildInputs ? [ ], buildInputs ? [ ] }:
+  vendorOf = pkgs: lockFile: pkgs.rustPlatform.importCargoLock {
+    inherit lockFile;
+    allowBuiltinFetchGit = true;
+  };
+
+  lockPackages = lockFile: (builtins.fromTOML (builtins.readFile lockFile)).package or [ ];
+
+  keyOf = p: "${p.name}@${p.version}";
+
+  registryKeys = lockFile: map keyOf (lib.filter (p: p ? checksum) (lockPackages lockFile));
+
+  lockClosure = lockFile: roots:
     let
-      cargoDeps = pkgs.rustPlatform.importCargoLock {
-        inherit lockFile;
-        allowBuiltinFetchGit = true;
-      };
+      packages = lockPackages lockFile;
+      resolve = dep:
+        let
+          parts = lib.splitString " " dep;
+          version = if lib.length parts > 1 then lib.elemAt parts 1 else null;
+        in
+        lib.filter (p: p.name == lib.head parts && (version == null || p.version == version)) packages;
+      item = p: { key = keyOf p; package = p; };
+    in
+    map (i: i.package) (builtins.genericClosure {
+      startSet = map item (lib.filter (p: lib.elem p.name roots && !(p ? source)) packages);
+      operator = i: map item (lib.concatMap resolve (i.package.dependencies or [ ]));
+    });
+
+  missingCrates = lockFile: extraLocks:
+    let have = registryKeys lockFile;
+    in lib.sort (a: b: keyOf a < keyOf b) (lib.attrValues (lib.listToAttrs (map (p: lib.nameValuePair (keyOf p) p)
+      (lib.filter (p: p ? checksum && !(lib.elem (keyOf p) have))
+        (lib.concatMap (e: lockClosure e.lockFile e.roots) extraLocks)))));
+
+  lockOf = packages: builtins.toFile "Cargo.lock" (''
+    version = 4
+  '' + lib.concatMapStrings (p: ''
+
+    [[package]]
+    name = "${p.name}"
+    version = "${p.version}"
+    source = "${p.source}"
+    checksum = "${p.checksum}"
+  '') packages);
+
+  patchLocks = patches: lib.optional (patches != null) {
+    lockFile = patches.lockFile or "${patches.root}/Cargo.lock";
+    roots = lib.attrNames patches.crates;
+  };
+
+  common = pkgs: { lockFile, extraLocks ? [ ], nativeBuildInputs ? [ ], buildInputs ? [ ] }:
+    let
+      missing = missingCrates lockFile extraLocks;
+      cargoDeps =
+        if missing == [ ]
+        then vendorOf pkgs lockFile
+        else pkgs.symlinkJoin {
+          name = "cargo-vendor-dir-joined";
+          paths = [ (vendorOf pkgs lockFile) (vendorOf pkgs (lockOf missing)) ];
+        };
     in
     {
       inherit cargoDeps;
@@ -179,8 +232,8 @@ let
   sourcePaths = root: rels:
     lib.unique (lib.concatMap (p: if p == "." then rootEntries root else [ p ]) rels);
 
-  mkTestSeed = pkgs: { root, name, members, lockFile ? root + "/Cargo.lock", nativeBuildInputs ? [ ], buildInputs ? [ ] }:
-    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; }) // {
+  mkTestSeed = pkgs: { root, name, members, lockFile ? root + "/Cargo.lock", nativeBuildInputs ? [ ], buildInputs ? [ ], patches ? null }:
+    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; extraLocks = patchLocks patches; }) // {
       pname = "${name}-test-seed";
       version = "0";
       src = writeSkeleton pkgs root name;
@@ -209,8 +262,26 @@ let
     nativeBuildInputs ? [ ],
     buildInputs ? [ ],
     preCheck ? "",
+    testArgs ? [ ],
+    patches ? null,
   }:
     let
+      patchCrates = if patches == null then { } else patches.crates;
+      patchNames = lib.attrNames patchCrates;
+      patchToml = pkgs.writeText "cargo-patch.toml" (''
+        [patch.crates-io]
+      '' + lib.concatStrings (lib.mapAttrsToList (n: d: ''
+        ${n} = { path = "${patches.root}/${d}" }
+      '') patchCrates));
+      patchGuard = n: ''
+        id=$(cargo pkgid --frozen ${n})
+        case "$id" in path+file://*) ;; *) echo "${n} resolved to $id, not to the patch ${patches.root}/${patchCrates.${n}}: its version does not meet the workspace's requirement" >&2; exit 1 ;; esac
+      '';
+      patchPhase = lib.optionalString (patches != null) ''
+        cat ${patchToml} >> .cargo/config.toml
+        cargo update --offline ${lib.concatMapStringsSep " " (n: "-p ${n}") patchNames}
+        ${lib.concatMapStrings patchGuard patchNames}
+      '';
       closure = closureOf root member;
       skeleton = writeSkeleton pkgs root name;
       sources = sourcePaths root (closure ++ others);
@@ -227,8 +298,8 @@ let
         cp -a ${real}/. "$out"/
       '';
     in
-    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; }) // env // {
-      pname = "${lib.strings.sanitizeDerivationName pkg}-rust-test";
+    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs; extraLocks = patchLocks patches; }) // env // {
+      pname = "${lib.strings.sanitizeDerivationName pkg}-rust-test${lib.optionalString (patches != null) "-patched"}";
       version = "0";
       inherit src;
       configurePhase = ''
@@ -246,9 +317,9 @@ let
       '';
       buildPhase = ''
         runHook preBuild
-        ${preCheck}
+        ${patchPhase}${preCheck}
         set -o pipefail
-        cargo test --frozen --no-fail-fast -p ${pkg} -- ${lib.escapeShellArgs skipArgs} 2>&1 | tee "$TMPDIR/test.log"
+        cargo test --frozen --no-fail-fast -p ${lib.escapeShellArgs ([ pkg ] ++ testArgs)} -- ${lib.escapeShellArgs skipArgs} 2>&1 | tee "$TMPDIR/test.log"
         passed=0
         for n in $(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' "$TMPDIR/test.log"); do passed=$((passed + n)); done
         runHook postBuild
@@ -259,7 +330,7 @@ let
         jq -n --argjson passed "$passed" --argjson receipt ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} '$receipt + { passed: $passed }' > "$out/receipt.json"
         runHook postInstall
       '';
-      passthru = { inherit closure skip sources; };
+      passthru = { inherit closure skip sources testArgs; patched = patchNames; };
     });
 
   checkName = member: "rust-test-${baseNameOf member}";
@@ -304,5 +375,5 @@ let
     };
 in
 {
-  inherit common membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
+  inherit common lockClosure missingCrates membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
 }

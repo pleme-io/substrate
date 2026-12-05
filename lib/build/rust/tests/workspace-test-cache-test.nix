@@ -5,6 +5,50 @@ let
   files = cache.skeletonFiles root;
   paths = map (f: f.path) files;
   stub = p: lib.findFirst (f: f.path == p) null files;
+  pkgs = import <nixpkgs> { };
+  memberWith = extra: cache.mkMemberTests pkgs ({
+    inherit root;
+    name = "wt";
+    member = "wt-core";
+    seed = pkgs.emptyDirectory;
+  } // extra);
+  plain = memberWith { };
+  patched = memberWith {
+    testArgs = [ "--test" "dev_deps" ];
+    patches = { inherit root; crates = { wt-devonly = "wt-devonly"; }; };
+  };
+  widerLock = builtins.toFile "Cargo.lock" ''
+    version = 4
+
+    [[package]]
+    name = "wt-devonly"
+    version = "0.1.0"
+    dependencies = ["itoa"]
+
+    [[package]]
+    name = "itoa"
+    version = "1.0.11"
+    source = "registry+https://github.com/rust-lang/crates.io-index"
+    checksum = "49f1f14873335454500d59611f1cf4a4b0f786f9ac11f4312a78e4cf2566695b"
+
+    [[package]]
+    name = "unrelated"
+    version = "0.1.0"
+    dependencies = ["ryu"]
+
+    [[package]]
+    name = "ryu"
+    version = "1.0.18"
+    source = "registry+https://github.com/rust-lang/crates.io-index"
+    checksum = "f3cb5ba0dc43242ce17de99c180e96db90b235b8a9fdc9543c96d2209116bd9f"
+  '';
+  widening = memberWith {
+    patches = { inherit root; lockFile = widerLock; crates = { wt-devonly = "wt-devonly"; }; };
+  };
+  unrelatedOnly = memberWith {
+    patches = { inherit root; lockFile = widerLock; crates = { unrelated-missing = "x"; }; };
+  };
+
 
   assertions = [
     { label = "a member's closure reaches the member it names only as a dev-dependency";
@@ -37,6 +81,32 @@ let
     { label = "a member's check runs every test binary, so one red run names every failing one";
       pred = lib.all (c: lib.hasInfix "cargo test --frozen --no-fail-fast -p " c.buildPhase)
         (lib.attrValues (cache.mkMemberChecks (import <nixpkgs> { }) { inherit root; name = "fixture"; }).checks); }
+    { label = "a member check with no patches runs cargo test on the member alone, with no lock update";
+      pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core -- " plain.buildPhase
+        && !(lib.hasInfix "cargo update" plain.buildPhase)
+        && !(lib.hasInfix "-patched" plain.name); }
+    { label = "a patched member check moves the lock onto each patched crate before its tests run";
+      pred = lib.hasInfix "cargo update --offline -p wt-devonly\n" patched.buildPhase
+        && lib.hasInfix "id=$(cargo pkgid --frozen wt-devonly)" patched.buildPhase
+        && lib.hasInfix "-rust-test-patched-" patched.name; }
+    { label = "a patched member check refuses a patch cargo did not take, rather than testing the registry crate";
+      pred = lib.hasInfix "path+file://*) ;; *)" patched.buildPhase && lib.hasInfix "exit 1" patched.buildPhase; }
+    { label = "a patch whose crates need nothing the member's lock lacks keeps the member's vendor dir, so the seed's compiled registry crates stay fresh";
+      pred = patched.cargoDeps.drvPath == plain.cargoDeps.drvPath; }
+    { label = "a patch whose crates reach a registry crate the member's lock lacks vendors the patch workspace's lock beside it";
+      pred = lib.hasPrefix "cargo-vendor-dir-joined" widening.cargoDeps.name
+        && lib.length widening.cargoDeps.paths == 2; }
+    { label = "a registry crate only another member of the patch workspace reaches does not widen the vendor dir";
+      pred = unrelatedOnly.cargoDeps.drvPath == plain.cargoDeps.drvPath; }
+    { label = "the widened vendor dir adds only the registry crates the patched closure lacks, so other lock churn in the patch workspace leaves it in place";
+      pred = map (p: p.name) (cache.missingCrates (root + "/Cargo.lock") [ { lockFile = widerLock; roots = [ "wt-devonly" ]; } ]) == [ "itoa" ]; }
+    { label = "a seed for a patch that widens nothing is the plain seed";
+      pred = (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; patches = { inherit root; crates = { wt-devonly = "wt-devonly"; }; }; }).drvPath
+        == (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; }).drvPath; }
+    { label = "the closure of a patched crate walks its lock entries, and only them";
+      pred = map (p: p.name) (cache.lockClosure widerLock [ "wt-devonly" ]) == [ "wt-devonly" "itoa" ]; }
+    { label = "test arguments select the targets of the member's run";
+      pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core --test dev_deps -- " patched.buildPhase; }
   ];
 
   failures = builtins.filter (a: !a.pred) assertions;
