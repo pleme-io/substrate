@@ -438,6 +438,15 @@ jobs:
       - name: checks.rust-fenix-resolve (lib/build/rust)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-fenix-resolve'
 
+      - name: checks.rust-test-seed-link (lib/build/rust)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-test-seed-link'
+
+      - name: checks.rust-test-seed-copy-refused (lib/build/rust)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-test-seed-copy-refused'
+
+      - name: checks.rust-test-seed-link-red (lib/build/rust)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-test-seed-link-red'
+
       - name: checks.claude-md-gate (lib/util — the size gate's own suite)
         run: nix build --no-link -L '.#checks.x86_64-linux.claude-md-gate'
 
