@@ -221,6 +221,11 @@ let
       '';
     };
 
+  loaderPath = pkgs: buildInputs:
+    lib.optionalAttrs (pkgs.stdenv.hostPlatform.isLinux && buildInputs != [ ]) {
+      LD_LIBRARY_PATH = lib.makeLibraryPath buildInputs;
+    };
+
   memberName = root: member: (manifestOf root member).package.name;
 
   allMemberNames = root: map (memberName root) (membersOf root);
@@ -342,7 +347,7 @@ let
         cp -a ${real}/. "$out"/
       '';
     in
-    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs vendorDir; extraLocks = patchLocks patches; }) // env // {
+    pkgs.stdenv.mkDerivation ((common pkgs { inherit lockFile nativeBuildInputs buildInputs vendorDir; extraLocks = patchLocks patches; }) // loaderPath pkgs buildInputs // env // {
       pname = "${lib.strings.sanitizeDerivationName pkg}-rust-test${lib.optionalString (patches != null) "-patched"}";
       version = "0";
       inherit src;

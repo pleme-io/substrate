@@ -13,6 +13,16 @@ let
     seed = pkgs.emptyDirectory;
   } // extra);
   plain = memberWith { };
+  linuxPkgs = import <nixpkgs> { system = "x86_64-linux"; };
+  darwinPkgs = import <nixpkgs> { system = "aarch64-darwin"; };
+  nativeOn = p: extra: cache.mkMemberTests p ({
+    inherit root;
+    name = "wt";
+    member = "wt-core";
+    seed = p.emptyDirectory;
+    buildInputs = [ p.xz ];
+  } // extra);
+  linuxNative = nativeOn linuxPkgs { };
   copied = memberWith { seedMode = "copy"; };
   seedDir = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
   fullCopy = "cp -a ${seedDir}/target/. ";
@@ -128,6 +138,13 @@ let
       pred = !(builtins.tryEval (memberWith { seedMode = "overlay"; }).configurePhase).success; }
     { label = "the non-registry crates are the lock's packages with no checksum, members excepted";
       pred = cache.nonRegistryNames widerLock root == [ "unrelated" ]; }
+    { label = "a linux member check puts its build inputs' libraries on the loader path, since rust-lld links them with no RUNPATH";
+      pred = (linuxNative.LD_LIBRARY_PATH or "") == "${linuxPkgs.xz.out}/lib"; }
+    { label = "a member check with no build inputs, or on darwin, sets no loader path";
+      pred = !((nativeOn linuxPkgs { buildInputs = [ ]; }) ? LD_LIBRARY_PATH)
+        && !((nativeOn darwinPkgs { }) ? LD_LIBRARY_PATH); }
+    { label = "a declared LD_LIBRARY_PATH wins over the loader path";
+      pred = (nativeOn linuxPkgs { env.LD_LIBRARY_PATH = "/declared"; }).LD_LIBRARY_PATH == "/declared"; }
     { label = "test arguments select the targets of the member's run";
       pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core --test dev_deps -- " patched.buildPhase; }
   ];
