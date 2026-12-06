@@ -226,9 +226,11 @@ rec {
     lockFile ? src + "/Cargo.lock",
     extraNativeBuildInputs ? [ ],
     extraBuildInputs ? [ ],
+    blueEnv ? (import ./rust-test-checks.nix { inherit lib; }).lockEnv src,
   }:
     let
-      cfg = normalize name config;
+      declared = normalize name config;
+      cfg = declared // { env = blueEnv // declared.env; };
       byName = byNameIn pkgs name;
       receipt = builtins.toJSON (receiptFor { inherit name cfg; });
     in

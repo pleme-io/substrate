@@ -128,6 +128,19 @@ let
   # front of CI, which runs the tests INSIDE it (`nix develop … -c nextest`).
   shellNames = extra: let shell = (outputsFor extra).devShells.default; in
     map (d: d.name or "?") ((shell.buildInputs or [ ]) ++ (shell.nativeBuildInputs or [ ]));
+  embedded = builder.mkWorkspaceTests {
+    src = fixture;
+    name = "wt-fixture-embed";
+    blueEnv = (import ../rust-test-checks.nix { inherit lib; }).projectEnv ./fixtures/blue-projects/with-embed.nix;
+    config.env = { WT_OWN = "1"; };
+  };
+  embeddedOverridden = builder.mkWorkspaceTests {
+    src = fixture;
+    name = "wt-fixture-embed-own";
+    blueEnv = { BLUE_EMBED_SOURCES = "/embedded"; };
+    config.env = { BLUE_EMBED_SOURCES = "/own"; };
+  };
+
   declaringSystemLibs = {
     runs = ciRuns;
     nativeBuildInputs = [ "pkg-config" ];
@@ -135,6 +148,20 @@ let
   };
 
   tests = [
+    (testHelpers.mkTest "a-pinned-blue-embeds-its-distribution-in-the-cargo-run"
+      (embedded.drvAttrs.BLUE_EMBED_SOURCES or null == "/embedded"
+        && embedded.drvAttrs.WT_OWN or null == "1"
+        && (builtins.fromJSON embedded.receipt).env.BLUE_EMBED_SOURCES or null == "/embedded")
+      "a workspace that pins blue from git must build blue-lang-pkg with the bidamas blue's lock names, as the binary build does, or a bidama that left blue cannot load in its tests")
+
+    (testHelpers.mkTest "a-declared-env-wins-over-the-pinned-blue"
+      (embeddedOverridden.drvAttrs.BLUE_EMBED_SOURCES or null == "/own")
+      "tests.cargo.env is the consumer's word and must override the derived blue environment")
+
+    (testHelpers.mkTest "a-workspace-with-no-blue-pin-gets-no-blue-env"
+      ((builtins.fromJSON e2e.receipt).env == { })
+      "a workspace that does not pin blue must not gain a BLUE_EMBED_SOURCES")
+
     # ── Config: defaults and the exact argv ────────────────────────────
     (testHelpers.mkTest "default-is-one-workspace-run"
       (defaultCfg.runs == [ { args = [ "--workspace" ]; harnessArgs = [ ]; } ])
