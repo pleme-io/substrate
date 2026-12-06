@@ -193,6 +193,11 @@ let
       (lib.hasInfix "cargo test --frozen --workspace --all-targets\ncargo test --frozen --workspace --doc" e2e.buildPhase)
       "the build phase must be exactly one `cargo test` line per run, in order, with nothing between them")
 
+    (testHelpers.mkTest "cargo-builds-no-wider-than-the-cores-nix-allots"
+      (lib.hasInfix "export CARGO_BUILD_JOBS=\"\${CARGO_BUILD_JOBS:-$NIX_BUILD_CORES}\"\ncargo test" e2e.buildPhase
+        && (builder.mkWorkspaceTests { src = fixture; name = "own-jobs"; config.env = { CARGO_BUILD_JOBS = "2"; }; }).drvAttrs.CARGO_BUILD_JOBS == "2")
+      "cargo reads nproc, not NIX_BUILD_CORES: on rio (32 threads, cores = 16) kensa's tests linked 15 test binaries at once, about 1 GiB each, and the global OOM killer ended CI run 47498453787; the runner bounds cargo to the cores nix allots, and a declared CARGO_BUILD_JOBS still wins")
+
     (testHelpers.mkTest "no-pipe-in-build-phase"
       (!(lib.hasInfix "|" e2e.buildPhase))
       "a pipe in the phase would report the last stage's status, not cargo's")
