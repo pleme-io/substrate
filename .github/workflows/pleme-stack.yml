@@ -53,17 +53,17 @@ permissions:
 jobs:
   # ─── PR-time ────────────────────────────────────────────────
   pre-merge:
-    if: github.event_name == 'pull_request'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'pull_request')
     uses: ./.github/workflows/pre-merge-gate.yml
     secrets: inherit
 
   security-pr:
-    if: github.event_name == 'pull_request'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'pull_request')
     uses: ./.github/workflows/security-gate.yml
     secrets: inherit
 
   caixa-drift-check:
-    if: github.event_name == 'pull_request'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'pull_request')
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -80,12 +80,12 @@ jobs:
 
   # ─── Push to main ───────────────────────────────────────────
   release:
-    if: github.event_name == 'push'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'push')
     uses: ./.github/workflows/auto-release.yml
     secrets: inherit
 
   caixa-render:
-    if: github.event_name == 'push'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'push')
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -112,6 +112,6 @@ jobs:
 
   # ─── Scheduled ──────────────────────────────────────────────
   security-scheduled:
-    if: github.event_name == 'schedule'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'schedule')
     uses: ./.github/workflows/security-gate.yml
     secrets: inherit

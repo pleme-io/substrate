@@ -150,8 +150,10 @@ jobs:
     # `github.event.repository.private` is the CONSUMER repo's visibility —
     # the same expression family the `runs-on` above already routes on.
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       github.actor != 'github-actions[bot]'
       && (!github.event.repository.private || inputs.publish-from-private == 'true')
+      )
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -219,10 +221,12 @@ jobs:
     # selects NEITHER: a loop-guard skip is not a withholding, and announcing
     # it as one would train the operator to ignore the notice.
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       always()
       && github.actor != 'github-actions[bot]'
       && github.event.repository.private
       && inputs.publish-from-private != 'true'
+      )
     # Copied verbatim from `release`, and load-bearing rather than cosmetic:
     # this job only ever selects when the caller IS private, and a private
     # caller on `ubuntu-latest` is METERED against the caller's billing (a

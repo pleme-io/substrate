@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   sbom:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -96,7 +97,7 @@ jobs:
 
   verify-and-attest:
     needs: [slsa, scan]
-    if: always() && inputs.image-ref != ''
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (always() && inputs.image-ref != '')
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,

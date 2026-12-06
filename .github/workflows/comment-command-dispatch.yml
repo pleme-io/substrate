@@ -94,7 +94,7 @@ jobs:
   dispatch:
     # Cheap YAML-level pre-filter: a comment that isn't even a slash
     # command on a pull request never reaches aldrava-dispatch.
-    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/')
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event.issue.pull_request && startsWith(github.event.comment.body, '/'))
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,

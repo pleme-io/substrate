@@ -240,6 +240,7 @@ jobs:
   # This job's OWN `runs-on` is the one place a visibility-only ternary stays
   # correct: bootstrapping the resolver cannot call the resolver.
   resolve-runner:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: resolve build runner
     uses: ./.github/workflows/runner-resolve.yml
     with:
@@ -293,7 +294,7 @@ jobs:
   flake-check:
     name: ${{ inputs.flake-check-shards > 1 && format('flake-check {0}/{1}', matrix.shard.index, inputs.flake-check-shards) || 'flake-check' }}
     needs: [resolve-runner, plan-flake-check]
-    if: ${{ !cancelled() && needs.resolve-runner.result == 'success' && needs.plan-flake-check.result != 'failure' }}
+    if: ${{ (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (!cancelled() && needs.resolve-runner.result == 'success' && needs.plan-flake-check.result != 'failure') }}
     runs-on: ${{ needs.resolve-runner.outputs.runner }}
     strategy:
       fail-fast: false
@@ -421,7 +422,7 @@ jobs:
            }'
 
   cargo-test:
-    if: ${{ inputs.cargo-test || inputs.fmt-check }}
+    if: ${{ (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.cargo-test || inputs.fmt-check) }}
     # Composes substrate's existing devShell test workflow rather than
     # re-inlining `nix develop -c cargo test` here (Operating Principle #1:
     # extend the near-miss, never re-implement it). That workflow already

@@ -135,7 +135,7 @@ jobs:
   super-cache-build:
     name: super-cache-ci build (${{ inputs.svc }} · ${{ inputs.arch }})
     runs-on: ${{ fromJSON(inputs.runner) }}
-    if: github.actor != 'github-actions[bot]'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.actor != 'github-actions[bot]')
     permissions:
       contents: read
       packages: write

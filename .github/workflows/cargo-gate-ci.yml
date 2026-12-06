@@ -96,6 +96,7 @@ on:
 
 jobs:
   gate:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: "cargo fmt + clippy + test (${{ matrix.os }})"
     strategy:
       fail-fast: false

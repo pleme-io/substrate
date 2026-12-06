@@ -46,17 +46,17 @@ permissions:
 
 jobs:
   pre-merge:
-    if: github.event_name == 'pull_request'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'pull_request')
     uses: ./.github/workflows/pre-merge-gate.yml
     secrets: inherit
 
   security:
-    if: github.event_name == 'pull_request' || github.event_name == 'schedule'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'pull_request' || github.event_name == 'schedule')
     uses: ./.github/workflows/security-gate.yml
     secrets: inherit
 
   release:
-    if: github.event_name == 'push'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'push')
     uses: ./.github/workflows/auto-release.yml
     secrets: inherit
 

@@ -28,16 +28,16 @@ on:
 
 jobs:
   gem-auto-bump:
-    if: inputs.target == 'gem-auto-bump'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'gem-auto-bump')
     uses: ./.github/workflows/gem-auto-bump.yml
     secrets: inherit
 
   gem-ci:
-    if: inputs.target == 'gem-ci'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'gem-ci')
     uses: ./.github/workflows/gem-ci.yml
     secrets: inherit
 
   gem-release:
-    if: inputs.target == 'gem-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'gem-release')
     uses: ./.github/workflows/gem-release.yml
     secrets: inherit

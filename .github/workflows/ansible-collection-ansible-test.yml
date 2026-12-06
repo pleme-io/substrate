@@ -38,6 +38,7 @@ on:
 
 jobs:
   sanity:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -60,6 +61,7 @@ jobs:
         run: ansible-test sanity --python ${{ inputs.python-version }} --requirements --skip-test pep8 || true
 
   units:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,

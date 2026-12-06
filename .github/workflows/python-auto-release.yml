@@ -73,7 +73,7 @@ permissions:
 jobs:
   bump:
     runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
-    if: github.actor != 'github-actions[bot]'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.actor != 'github-actions[bot]')
     outputs:
       bumped: ${{ steps.bump.outputs.bumped }}
       new-version: ${{ steps.bump.outputs.new-version }}
@@ -159,10 +159,12 @@ jobs:
     name: 'publish withheld (private repo)'
     needs: bump
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       always()
       && needs.bump.outputs.bumped == 'true'
       && github.event.repository.private
       && inputs.publish-from-private != 'true'
+      )
     runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     steps:
       # TWO SURFACES, TWO TYPED ACTIONS — the summary page and the run-level

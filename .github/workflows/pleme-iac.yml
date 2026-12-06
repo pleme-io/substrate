@@ -28,26 +28,26 @@ on:
 
 jobs:
   crossplane-function-auto-release:
-    if: inputs.target == 'crossplane-function-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'crossplane-function-auto-release')
     uses: ./.github/workflows/crossplane-function-auto-release.yml
     secrets: inherit
 
   crossplane-provider-publish:
-    if: inputs.target == 'crossplane-provider-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'crossplane-provider-publish')
     uses: ./.github/workflows/crossplane-provider-publish.yml
     secrets: inherit
 
   pulumi-provider-publish:
-    if: inputs.target == 'pulumi-provider-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'pulumi-provider-publish')
     uses: ./.github/workflows/pulumi-provider-publish.yml
     secrets: inherit
 
   steampipe-plugin-publish:
-    if: inputs.target == 'steampipe-plugin-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'steampipe-plugin-publish')
     uses: ./.github/workflows/steampipe-plugin-publish.yml
     secrets: inherit
 
   terraform-provider-publish:
-    if: inputs.target == 'terraform-provider-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'terraform-provider-publish')
     uses: ./.github/workflows/terraform-provider-publish.yml
     secrets: inherit

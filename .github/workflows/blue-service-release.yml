@@ -62,7 +62,7 @@ concurrency:
 jobs:
   release:
     name: release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ${{ inputs.runner-labels != '' && fromJSON(inputs.runner-labels) || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     outputs:
       released: ${{ steps.bump.outputs.released }}

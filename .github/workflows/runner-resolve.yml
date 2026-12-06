@@ -46,6 +46,7 @@ on:
 
 jobs:
   resolve:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: resolve runner
     # runner-policy: allow a pull request, merge_group or workflow_run resolve job stays hosted; only push, dispatch and schedule reach the pool
     runs-on: >-

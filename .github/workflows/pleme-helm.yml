@@ -28,16 +28,16 @@ on:
 
 jobs:
   helm-auto-release:
-    if: inputs.target == 'helm-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'helm-auto-release')
     uses: ./.github/workflows/helm-auto-release.yml
     secrets: inherit
 
   helm-monorepo-auto-release:
-    if: inputs.target == 'helm-monorepo-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'helm-monorepo-auto-release')
     uses: ./.github/workflows/helm-monorepo-auto-release.yml
     secrets: inherit
 
   helm-publish:
-    if: inputs.target == 'helm-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'helm-publish')
     uses: ./.github/workflows/helm-publish.yml
     secrets: inherit

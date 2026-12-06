@@ -137,6 +137,7 @@ jobs:
   #     require-nonempty=true ⇒ a surprise-empty flake is a loud failure, never a
   #     zero-cell fan a downstream job silently skips.
   discover:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: discover image cells
     runs-on: ${{ inputs.discover-runner != '' && inputs.discover-runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     outputs:

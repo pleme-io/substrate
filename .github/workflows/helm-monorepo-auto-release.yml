@@ -80,7 +80,7 @@ jobs:
     runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     # Never re-trigger on the bot's own pushes (defensive; this workflow does not
     # itself push commits, but a consumer might add a bump step later).
-    if: github.actor != 'github-actions[bot]'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.actor != 'github-actions[bot]')
     permissions:
       contents: read
       packages: write

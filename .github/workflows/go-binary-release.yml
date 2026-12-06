@@ -110,6 +110,7 @@ jobs:
   # block (FormulaUpdated), and asset upload (Released). The per-stage
   # boundaries are annotated below.
   release:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: 'go · Drafted→…→FormulaUpdated (goreleaser)'
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.

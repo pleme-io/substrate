@@ -58,6 +58,7 @@ permissions:
 
 jobs:
   build:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     strategy:
       fail-fast: false
       matrix:

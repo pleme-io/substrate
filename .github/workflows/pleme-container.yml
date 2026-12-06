@@ -28,11 +28,11 @@ on:
 
 jobs:
   image-push:
-    if: inputs.target == 'image-push'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'image-push')
     uses: ./.github/workflows/image-push.yml
     secrets: inherit
 
   vendor-image-mirror:
-    if: inputs.target == 'vendor-image-mirror'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'vendor-image-mirror')
     uses: ./.github/workflows/vendor-image-mirror.yml
     secrets: inherit

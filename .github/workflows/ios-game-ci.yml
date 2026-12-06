@@ -39,7 +39,7 @@ on:
 
 jobs:
   ci:
-    if: ${{ vars.PLEME_DARWIN_CI == 'on' }}
+    if: ${{ (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (vars.PLEME_DARWIN_CI == 'on') }}
     runs-on: ${{ inputs.runner }}
     steps:
       - id: token

@@ -249,6 +249,7 @@ permissions:
 
 jobs:
   build:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     strategy:
       fail-fast: false
       # The linux legs build on ubuntu-latest, and the artifact's libc floor is

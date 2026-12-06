@@ -81,6 +81,7 @@ permissions:
   contents: read
 jobs:
   report:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # A reusable workflow's `runs-on` executes in the CALLER's billing context,
     # so a bare metered label here charges every PRIVATE consumer. Same split
     # every other substrate reusable uses, and the reason is on the record:

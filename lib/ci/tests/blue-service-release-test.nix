@@ -46,7 +46,7 @@ let
       "the release runs only when a caller's workflow calls it, never on a trigger of its own")
 
     (testHelpers.mkTest "release-runs-only-on-a-push-to-main"
-      (lib.hasInfix "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n" (job "release"))
+      (lib.hasInfix " && (github.event_name == 'push' && github.ref == 'refs/heads/main')\n" (job "release"))
       "a pull request, another branch or a dispatch must never release")
 
     (testHelpers.mkTest "release-is-first"

@@ -120,6 +120,23 @@ and `new-version`, so a public caller on hosted runners can dispatch its
 tag-triggered binary release. A tag pushed with `GITHUB_TOKEN` fires no workflow,
 but `workflow_dispatch` is the exception.
 
+**CI is one switch: `PLEME_CI`.** Every job of every `workflow_call` workflow
+runs only when `vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)`.
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `PLEME_CI` | org; a repo variable overrides it | `on` runs CI; unset or anything else holds it off |
+| `PLEME_CI_ON` | repo | JSON list of caller workflow names (`github.workflow`) that run while `PLEME_CI` is off |
+
+A job carries the gate as its first `if:` conjunct, `(<gate>) && (<its own
+condition>)`, or is reached only through a `needs:` job that carries it. A job
+whose `if:` names `always()`, `failure()` or `cancelled()` runs past a skipped
+need, so it carries the gate itself. An off job is skipped and takes no runner.
+`tools/workflow-wiring.tlisp` refuses a job that can run with the switch off,
+and `job-selection-lint` evaluates every `*.cases.tsv` row three times: on (the
+default for a row that does not name the variables), unset (every job skips),
+and unset with the workflow in `PLEME_CI_ON` (the on selection again).
+
 **The publish App reaches the push.** A reusable that declares the
 `PUBLISH_APP_ID` secret (the `pleme-publish` App: contents and packages write,
 nothing else) must hand it to every `github-token` step it runs

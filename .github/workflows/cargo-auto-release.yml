@@ -158,6 +158,7 @@ jobs:
   # runs-on is the one place a visibility-only ternary is still correct
   # (bootstrapping the resolver can't call the resolver).
   resolve-runner:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: resolve build runner
     uses: ./.github/workflows/runner-resolve.yml
     with:
@@ -434,10 +435,12 @@ jobs:
     # the first real proof will be its next run — until one lands, "forge can
     # publish" is a claim this file makes, not one it has demonstrated.
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       always()
       && needs.resolve-runner.result == 'success'
       && needs.bump.outputs.bumped != 'true'
       && !github.event.repository.private
+      )
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main

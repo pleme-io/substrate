@@ -93,7 +93,7 @@ jobs:
   # shows up in the plan and in no-cve-suppression's count — until it does, the
   # honest default is the bar everybody claims to hold.
   build:
-    if: fromJSON(inputs.spec).doBuild
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (fromJSON(inputs.spec).doBuild)
     uses: ./.github/workflows/nix-image-auto-release.yml
     with:
       release-app: ${{ fromJSON(inputs.spec).releaseApp }}
@@ -121,9 +121,11 @@ jobs:
   mirror:
     needs: build
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       always()
       && fromJSON(inputs.spec).doMirror
       && (needs.build.result == 'success' || needs.build.result == 'skipped')
+      )
     uses: ./.github/workflows/vendor-image-mirror.yml
     with:
       ref: ${{ fromJSON(inputs.spec).publishName }}:${{ fromJSON(inputs.spec).release }}
@@ -176,10 +178,12 @@ jobs:
   promote:
     needs: [build, mirror]
     if: >-
+      (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (
       always()
       && fromJSON(inputs.spec).doPromote
       && needs.mirror.result == 'success'
       && needs.mirror.outputs.admitted == 'true'
+      )
     runs-on: ${{ fromJSON(inputs.spec).runner }}
     permissions:
       contents: read

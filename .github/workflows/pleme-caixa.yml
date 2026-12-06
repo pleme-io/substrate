@@ -28,31 +28,31 @@ on:
 
 jobs:
   caixa-auto-release:
-    if: inputs.target == 'caixa-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-auto-release')
     uses: ./.github/workflows/caixa-auto-release.yml
     secrets: inherit
 
   caixa-forge:
-    if: inputs.target == 'caixa-forge'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-forge')
     uses: ./.github/workflows/caixa-forge.yml
     secrets: inherit
 
   caixa-publish-tlisp:
-    if: inputs.target == 'caixa-publish-tlisp'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-publish-tlisp')
     uses: ./.github/workflows/caixa-publish-tlisp.yml
     secrets: inherit
 
   caixa-publish:
-    if: inputs.target == 'caixa-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-publish')
     uses: ./.github/workflows/caixa-publish.yml
     secrets: inherit
 
   caixa-tlisp-auto-release:
-    if: inputs.target == 'caixa-tlisp-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-tlisp-auto-release')
     uses: ./.github/workflows/caixa-tlisp-auto-release.yml
     secrets: inherit
 
   caixa-validate:
-    if: inputs.target == 'caixa-validate'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'caixa-validate')
     uses: ./.github/workflows/caixa-validate.yml
     secrets: inherit

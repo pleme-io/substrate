@@ -28,86 +28,86 @@ on:
 
 jobs:
   ai-stack:
-    if: inputs.target == 'ai-stack'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'ai-stack')
     uses: ./.github/workflows/ai-stack.yml
     secrets: inherit
 
   auto-release-verify:
-    if: inputs.target == 'auto-release-verify'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'auto-release-verify')
     uses: ./.github/workflows/auto-release-verify.yml
     secrets: inherit
 
   cd-stack:
-    if: inputs.target == 'cd-stack'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'cd-stack')
     uses: ./.github/workflows/cd-stack.yml
     secrets: inherit
 
   comment-command-dispatch:
-    if: inputs.target == 'comment-command-dispatch'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'comment-command-dispatch')
     uses: ./.github/workflows/comment-command-dispatch.yml
     secrets: inherit
 
   container-stack:
-    if: inputs.target == 'container-stack'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'container-stack')
     uses: ./.github/workflows/container-stack.yml
     secrets: inherit
 
   crates-publish:
-    if: inputs.target == 'crates-publish'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'crates-publish')
     uses: ./.github/workflows/crates-publish.yml
     secrets: inherit
 
   cse-audit:
-    if: inputs.target == 'cse-audit'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'cse-audit')
     uses: ./.github/workflows/cse-audit.yml
     secrets: inherit
 
   data-stack:
-    if: inputs.target == 'data-stack'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'data-stack')
     uses: ./.github/workflows/data-stack.yml
     secrets: inherit
 
   esteira-rio-bump:
-    if: inputs.target == 'esteira-rio-bump'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'esteira-rio-bump')
     uses: ./.github/workflows/esteira-rio-bump.yml
     secrets: inherit
 
   esteira-rio-release:
-    if: inputs.target == 'esteira-rio-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'esteira-rio-release')
     uses: ./.github/workflows/esteira-rio-release.yml
     secrets: inherit
 
   ios-game-ci:
-    if: inputs.target == 'ios-game-ci'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'ios-game-ci')
     uses: ./.github/workflows/ios-game-ci.yml
     secrets: inherit
 
   mac-autobump-release:
-    if: inputs.target == 'mac-autobump-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'mac-autobump-release')
     uses: ./.github/workflows/mac-autobump-release.yml
     secrets: inherit
 
   observability-deploy:
-    if: inputs.target == 'observability-deploy'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'observability-deploy')
     uses: ./.github/workflows/observability-deploy.yml
     secrets: inherit
 
   reusable-flakehub:
-    if: inputs.target == 'reusable-flakehub'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'reusable-flakehub')
     uses: ./.github/workflows/reusable-flakehub.yml
     secrets: inherit
 
   security-gate:
-    if: inputs.target == 'security-gate'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'security-gate')
     uses: ./.github/workflows/security-gate.yml
     secrets: inherit
 
   super-cache-ci-build:
-    if: inputs.target == 'super-cache-ci-build'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'super-cache-ci-build')
     uses: ./.github/workflows/super-cache-ci-build.yml
     secrets: inherit
 
   web3-stack:
-    if: inputs.target == 'web3-stack'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'web3-stack')
     uses: ./.github/workflows/web3-stack.yml
     secrets: inherit

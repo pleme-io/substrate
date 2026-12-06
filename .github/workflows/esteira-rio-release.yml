@@ -41,6 +41,7 @@ permissions:
 
 jobs:
   release:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: Release on rio (nix run)
     runs-on: ${{ inputs.runner }}
     steps:

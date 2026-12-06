@@ -28,46 +28,46 @@ on:
 
 jobs:
   cargo-auto-release:
-    if: inputs.target == 'cargo-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'cargo-auto-release')
     uses: ./.github/workflows/cargo-auto-release.yml
     secrets: inherit
 
   cargo-gate-ci:
-    if: inputs.target == 'cargo-gate-ci'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'cargo-gate-ci')
     uses: ./.github/workflows/cargo-gate-ci.yml
     secrets: inherit
 
   cargo-publish-each-member-auto-release:
-    if: inputs.target == 'cargo-publish-each-member-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'cargo-publish-each-member-auto-release')
     uses: ./.github/workflows/cargo-publish-each-member-auto-release.yml
     secrets: inherit
 
   nix-devshell-cargo-test:
-    if: inputs.target == 'nix-devshell-cargo-test'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'nix-devshell-cargo-test')
     uses: ./.github/workflows/nix-devshell-cargo-test.yml
     secrets: inherit
 
   nix-image-auto-release:
-    if: inputs.target == 'nix-image-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'nix-image-auto-release')
     uses: ./.github/workflows/nix-image-auto-release.yml
     secrets: inherit
 
   rust-auto-release:
-    if: inputs.target == 'rust-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'rust-auto-release')
     uses: ./.github/workflows/rust-auto-release.yml
     secrets: inherit
 
   rust-binary-auto-release:
-    if: inputs.target == 'rust-binary-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'rust-binary-auto-release')
     uses: ./.github/workflows/rust-binary-auto-release.yml
     secrets: inherit
 
   rust-binary-release:
-    if: inputs.target == 'rust-binary-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'rust-binary-release')
     uses: ./.github/workflows/rust-binary-release.yml
     secrets: inherit
 
   rust-release:
-    if: inputs.target == 'rust-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'rust-release')
     uses: ./.github/workflows/rust-release.yml
     secrets: inherit

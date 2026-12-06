@@ -1,5 +1,7 @@
 (define workflows-dir ".github/workflows")
 
+(define ci-switch-only (equal? (env-get "WIRING_SCOPE" "all") "ci-switch"))
+
 (define (aget al key dflt)
   (cond
     ((not (list? al)) dflt)
@@ -79,6 +81,70 @@
 
 (define (publish-guarded? cond-str) (member? "inputs.publish" (condition-parts cond-str)))
 
+(define ci-gate "vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)")
+
+(define ci-gate-prefix (string-append "(" ci-gate ") && "))
+
+(define (squeeze s) (string-trim (re-replace "\\s+" (as-string s) " ")))
+
+(define (expr-of cond-str)
+  (let ((t (squeeze cond-str)))
+    (or (unwrap t) t)))
+
+(define (closes-at-end? chars depth quoted)
+  (cond
+    ((null? chars) #f)
+    (else
+      (let* ((c (car chars))
+             (q (cond ((equal? c "'") (not quoted)) (else quoted)))
+             (d (cond
+                  (quoted depth)
+                  ((equal? c "(") (+ depth 1))
+                  ((equal? c ")") (- depth 1))
+                  (else depth))))
+        (cond
+          ((null? (cdr chars)) (and (= d 0) (not q)))
+          ((<= d 0) #f)
+          (else (closes-at-end? (cdr chars) d q)))))))
+
+(define (wrapped-whole? e)
+  (and (string-starts-with? e "(") (closes-at-end? (string-chars e) 0 #f)))
+
+(define (ci-gated-if? cond-str)
+  (let ((e (expr-of cond-str)))
+    (or
+      (equal? e ci-gate)
+      (and (string-starts-with? e ci-gate-prefix)
+           (wrapped-whole? (string-replace e ci-gate-prefix ""))))))
+
+(define (lifts-skip? cond-str)
+  (re-match? "(always|failure|cancelled)\\(\\)" (as-string cond-str)))
+
+(define (needs-of job)
+  (let ((n (aget job "needs" "")))
+    (cond ((list? n) n) ((equal? n "") (list)) (else (list n)))))
+
+(define (ci-covered? id jobs)
+  (let* ((job (aget jobs id (list)))
+         (c (as-string (aget job "if" ""))))
+    (or
+      (ci-gated-if? c)
+      (and (not (lifts-skip? c))
+           (any? (lambda (n) (ci-covered? n jobs)) (needs-of job))))))
+
+(define (reusable-workflow? doc) (has-key? (aget doc "on" (list)) "workflow_call"))
+
+(define (ci-switch-problems doc)
+  (cond
+    ((not (reusable-workflow? doc)) (list))
+    (else
+      (let ((jobs (as-list (aget doc "jobs" (list)))))
+        (map
+          (lambda (pair)
+            (list (string-append "job `" (car pair) "`")
+              "can run while PLEME_CI is off: neither its if: nor a job it needs carries the PLEME_CI gate"))
+          (filter (lambda (pair) (not (ci-covered? (car pair) jobs))) jobs))))))
+
 (define (publish-writer? step)
   (or
     (string-starts-with? (step-uses step) login-action)
@@ -122,7 +188,24 @@
     (list "publish: no if" (lambda () (if (publish-guarded? "") "" "x")) #f)
     (list "publish: a disjunction" (lambda () (if (publish-guarded? "inputs.publish || always()") "" "x")) #f)
     (list "publish: negated" (lambda () (if (publish-guarded? "!inputs.publish") "" "x")) #f)
-    (list "publish: a longer input name" (lambda () (if (publish-guarded? "inputs.publish-docs") "" "x")) #f)))
+    (list "publish: a longer input name" (lambda () (if (publish-guarded? "inputs.publish-docs") "" "x")) #f)
+    (list "ci: the gate alone" (lambda () (ci-check (list (list "a" (list (list "if" ci-gate))))))  #t)
+    (list "ci: the gate wrapped" (lambda () (ci-check (list (list "a" (list (list "if" (string-append "${{ " ci-gate " }}"))))))) #t)
+    (list "ci: the gate and a condition" (lambda () (ci-check (list (list "a" (list (list "if" (string-append ci-gate-prefix "(inputs.x == 'true' || inputs.y)"))))))) #t)
+    (list "ci: the gate folded over lines" (lambda () (ci-check (list (list "a" (list (list "if" (string-append ci-gate-prefix "(\n  !cancelled()\n  && inputs.x\n)\n"))))))) #t)
+    (list "ci: reached through a gated need" (lambda () (ci-check (list (list "a" (list (list "if" ci-gate))) (list "b" (list (list "needs" "a") (list "if" "inputs.x")))))) #t)
+    (list "ci: an ungated root beside a gated one" (lambda () (ci-check (list (list "a" (list (list "if" ci-gate))) (list "c" (list)) (list "b" (list (list "needs" (list "c" "a"))))))) #f)
+    (list "ci: no if" (lambda () (ci-check (list (list "a" (list (list "runs-on" "x")))))) #f)
+    (list "ci: another condition" (lambda () (ci-check (list (list "a" (list (list "if" "inputs.x")))))) #f)
+    (list "ci: the gate as a disjunct" (lambda () (ci-check (list (list "a" (list (list "if" (string-append ci-gate-prefix "(inputs.x) || always()"))))))) #f)
+    (list "ci: the gate unparenthesised" (lambda () (ci-check (list (list "a" (list (list "if" (string-append ci-gate " && inputs.x"))))))) #f)
+    (list "ci: the old default-on gate" (lambda () (ci-check (list (list "a" (list (list "if" "vars.PLEME_CI != 'off' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)")))))) #f)
+    (list "ci: always() past a gated need" (lambda () (ci-check (list (list "a" (list (list "if" ci-gate))) (list "b" (list (list "needs" "a") (list "if" "always()")))))) #f)
+    (list "ci: !cancelled() past a gated need" (lambda () (ci-check (list (list "a" (list (list "if" ci-gate))) (list "b" (list (list "needs" "a") (list "if" "!cancelled() && inputs.x")))))) #f)))
+
+(define (ci-check jobs)
+  (let ((bad (ci-switch-problems (list (list "on" (list (list "workflow_call" (list)))) (list "jobs" jobs)))))
+    (cond ((null? bad) "") (else (nth 1 (car bad))))))
 
 (define fixture-jobs
   (list
@@ -202,7 +285,10 @@
 (define (check-workflow path)
   (let* ((doc (yaml-read path))
          (name (path-basename path))
-         (bad (concat (output-problems doc) (concat (publish-problems doc) (publish-gate-problems doc)))))
+         (bad
+           (cond
+             (ci-switch-only (ci-switch-problems doc))
+             (else (concat (output-problems doc) (concat (publish-problems doc) (concat (publish-gate-problems doc) (ci-switch-problems doc))))))))
     (for-each (lambda (p) (log-error (string-append name ": " (nth 0 p) " " (nth 1 p)))) bad)
     (log-info
       (string-append
@@ -233,12 +319,17 @@
          (with-outputs (filter (lambda (p) (not (null? (workflow-outputs (yaml-read p))))) all))
          (with-app (filter (lambda (p) (takes-publish-app? (yaml-read p))) all))
          (with-publish (filter (lambda (p) (declares-publish? (yaml-read p))) all))
-         (targets (filter (lambda (p) (or (member? p with-outputs) (member? p with-app) (member? p with-publish))) all)))
+         (reusable (filter (lambda (p) (reusable-workflow? (yaml-read p))) all))
+         (targets
+           (cond
+             (ci-switch-only reusable)
+             (else (filter (lambda (p) (or (member? p reusable) (member? p with-outputs) (member? p with-app) (member? p with-publish))) all)))))
     (cond
-      ((or (null? with-outputs) (null? with-app) (null? with-publish))
+      ((or (null? reusable) (and (not ci-switch-only) (or (null? with-outputs) (null? with-app) (null? with-publish))))
         (log-error
           (string-append
-            "workflow-wiring: found " (string-format "{}" (length with-outputs))
+            "workflow-wiring: found " (string-format "{}" (length reusable))
+            " workflow_call workflow(s), " (string-format "{}" (length with-outputs))
             " workflow(s) with workflow_call outputs and " (string-format "{}" (length with-app))
             " taking PUBLISH_APP_ID and " (string-format "{}" (length with-publish))
             " declaring a publish input in " workflows-dir ". A rule that reads nothing does not pass."))

@@ -37,7 +37,7 @@ permissions:
 jobs:
   bump:
     runs-on: ${{ inputs.runner }}
-    if: github.actor != 'github-actions[bot]'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (github.actor != 'github-actions[bot]')
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main

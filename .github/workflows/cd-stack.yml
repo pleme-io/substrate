@@ -72,6 +72,7 @@ permissions:
 
 jobs:
   deploy:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -123,7 +124,7 @@ jobs:
 
   notify:
     needs: [deploy, reconcile]
-    if: always() && inputs.notify-slack == 'true'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (always() && inputs.notify-slack == 'true')
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,

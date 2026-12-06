@@ -28,17 +28,17 @@ on:
 
 jobs:
   go-auto-release:
-    if: inputs.target == 'go-auto-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'go-auto-release')
     uses: ./.github/workflows/go-auto-release.yml
     secrets: inherit
 
   go-binary-release:
-    if: inputs.target == 'go-binary-release'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'go-binary-release')
     uses: ./.github/workflows/go-binary-release.yml
     secrets: inherit
 
   go-gen-spec:
-    if: inputs.target == 'go-gen-spec'
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.target == 'go-gen-spec')
     # Calls reusable-autoheal DIRECTLY rather than via go-gen-spec, to stay
     # inside GHA's 4-level nesting cap. go-gen-spec now delegates to autoheal
     # itself, so the hop through it would make the chain

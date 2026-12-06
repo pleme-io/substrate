@@ -131,6 +131,7 @@ on:
 
 jobs:
   cargo-test:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: cargo test (nix devShell ${{ inputs.devshell }})
     # ubuntu-24.04 rather than -latest for the PUBLIC arm: tatara-script's
     # release binary is linked against glibc 2.39 and dies instantly on

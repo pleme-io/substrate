@@ -42,6 +42,7 @@ permissions:
 
 jobs:
   resolve:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     uses: ./.github/workflows/runner-resolve.yml
     with:
       runner: ${{ inputs.runner != '' && inputs.runner || ((inputs.placement || vars.BLUE_BIDAMA_PLACEMENT || 'pinned') == 'pinned' && github.event_name != 'pull_request' && !github.event.repository.private && inputs.plo-runner || '') }}

@@ -92,6 +92,7 @@ jobs:
   # billed GitHub-hosted ubuntu-24.04 minutes instead of ever reaching the
   # self-hosted builder pool this default exists to route to).
   resolve:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: Resolve runner
     uses: ./.github/workflows/runner-resolve.yml
     with:

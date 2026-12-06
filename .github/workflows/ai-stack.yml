@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   hf-upload:
-    if: inputs.hf-repo != ''
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (inputs.hf-repo != '')
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,
@@ -74,7 +74,7 @@ jobs:
     needs: [hf-upload, modal-deploy]
     # `secrets` is unavailable in job-level `if:` — gate the STEP on a
     # job-env copy instead (the 0-job parse-failure class).
-    if: always()
+    if: (vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)) && (always())
     # A reusable workflow's `runs-on` executes in the CALLER's billing
     # context, so a bare metered label here charges every PRIVATE consumer.
     # That is what exhausted the org's Actions spending limit on 2026-08-08,

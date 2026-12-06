@@ -276,6 +276,7 @@ jobs:
   # class before its 2026-07-17 fix) -- so even this bootstrap job must
   # not default to ubuntu-24.04 unconditionally.
   resolve-runner:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: resolve build runner
     uses: ./.github/workflows/runner-resolve.yml
     with:

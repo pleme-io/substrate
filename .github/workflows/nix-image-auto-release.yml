@@ -241,6 +241,7 @@ jobs:
   # same list gets dismissed along with the noise once people learn to ignore it.
   # Read `.conclusion` of the RUN, or check this flag, before calling a run red.
   cve-suppression-visibility:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: CVE-suppression visibility (report-only)
     # Visibility-routed, NOT a bare ubuntu-latest (corrected 2026-07-24): this
     # job is `continue-on-error: true`, so a private consumer should never see
@@ -285,6 +286,7 @@ jobs:
   # resolves empty there. Same idiom as helm-monorepo-auto-release.yml/
   # rust-auto-release.yml/python-auto-release.yml.
   resolve:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     name: Resolve runner
     # The resolve job itself needs somewhere to run before it can tell
     # `publish` where to run -- github.event.repository.private is directly

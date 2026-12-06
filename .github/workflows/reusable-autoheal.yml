@@ -149,6 +149,7 @@ permissions:
 
 jobs:
   autoheal:
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
     # The fallback used to be a bare 'ubuntu-latest', which on a PRIVATE caller
     # is a metered runner — the same defect fixed across 31 reusables on
     # 2026-08-08, surviving here because this line is an EXPRESSION and the
