@@ -5382,6 +5382,11 @@ AMQP client) MUST live behind a build tag or in a leaf sub-package so the defaul
 
 ## Dimension: Build and Packaging (BUILD)
 
+A module that carries an evaluated `module.lock.json` builds and gates through
+one call, `substrate.lib.goModule.project { src = ./.; }`: the lock contract,
+the gates it lowers and the report are in
+[go-module-project.md](./go-module-project.md).
+
 ### BUILD-GEN-01 — the gen Go path exists, and is deliberately off
 
 This document ran to 7,701 lines mentioning `gen-gomod`, `Go.gen.lock` and
