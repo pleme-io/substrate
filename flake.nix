@@ -184,6 +184,11 @@
       (import ./lib/build/go/overlay.nix).mkGoToolchain {
         pkgs = import nixpkgs { inherit system; };
       };
+
+    goModuleEngine = import ./lib/build/go/module-project.nix {
+      inherit nixpkgs goToolchainFor systems;
+      tataraScriptFor = system: inputs.tatara-lisp.packages.${system}.tatara-script;
+    };
   in
     flake-parts.lib.mkFlake { inherit inputs; } {
       inherit systems;
@@ -256,6 +261,7 @@ EOF2
           blue-builders = import ./lib/tests/blue-builders-test.nix { inherit pkgs; };
           blue-project = import ./lib/tests/blue-project-test.nix { inherit pkgs; };
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
+          go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };
 
           # FORMATTERS — the registry's refusals plus one round trip per
           # language: the editor argv applied twice is a fixed point, and the
@@ -949,7 +955,11 @@ EOF2
             callablePath.mk ./lib/build/rust/tool-release-flake.nix (perSystemPackage "tool");
           rustWorkspaceReleaseFlakeBuilder =
             callablePath.mk ./lib/build/rust/workspace-release-flake.nix (perSystemPackage "workspace");
-        }));
+        })) // {
+          goModule = {
+            inherit (goModuleEngine) project projectFor moduleLock;
+          };
+        };
 
         # NOTE: Named `rustOverlays` (not `overlays`) because flake-parts reserves
         # `flake.overlays` for nixpkgs overlay functions (final: prev: { ... }).

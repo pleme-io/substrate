@@ -1,0 +1,71 @@
+{ pkgs, engine, system }:
+let
+  inherit (pkgs) lib;
+  fixtures = ../build/go/tests/go-module-project;
+  vulnDb = ../security/tests/go-reachability/vulndb;
+  projectOf = name: engine.projectFor { inherit system vulnDb; src = fixtures + "/${name}"; };
+
+  library = projectOf "library";
+  tool = projectOf "tool";
+  failing = projectOf "failing-test";
+  stale = projectOf "stale-generated";
+
+  refused = builtins.tryEval (projectOf "unknown-key").packages.default.drvPath;
+  isLinux = lib.hasSuffix "linux" system;
+
+  failingTest = pkgs.testers.testBuildFailure failing.checks.test;
+  failingBuild = pkgs.testers.testBuildFailure failing.packages.default;
+  staleFresh = pkgs.testers.testBuildFailure stale.checks.generated-version-fresh;
+
+  evalFacts = [
+    { what = "the unknown-key lock is refused at evaluation"; ok = !refused.success; }
+    { what = "the library's post_merge row is out of checks"; ok = !(library.checks ? smoke-after-merge) && library.postMerge ? smoke-after-merge; }
+    { what = "the library's ci row is a check"; ok = library.checks ? smoke; }
+    { what = "the library lowers every gate it turns on"; ok = lib.all (c: library.checks ? ${c}) [ "lock-fresh" "form" "vet" "test" "lint" "vuln" "generated-words-fresh" "project" ]; }
+    { what = "the tool's skipped lint gate has no check"; ok = !(tool.checks ? lint); }
+    { what = "the tool has one package per binary"; ok = tool.packages ? hello && tool.packages ? bye; }
+    { what = "the tool's image is a Linux package only"; ok = (tool.packages ? image-hello-image) == isLinux; }
+    { what = "the stale fixture's test gate is off"; ok = !(stale.checks ? test); }
+  ];
+  badFacts = builtins.filter (f: !f.ok) evalFacts;
+in
+assert lib.assertMsg (badFacts == [ ]) "go-module-project: ${lib.concatMapStringsSep "; " (f: f.what) badFacts}";
+pkgs.runCommand "go-module-project-test"
+  {
+    nativeBuildInputs = [ pkgs.jq ];
+    built = [
+      library.checks.project
+      library.packages.default
+      library.postMerge.smoke-after-merge
+      tool.checks.project
+      tool.packages.default
+      tool.packages.hello
+      tool.packages.bye
+    ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image ];
+  }
+  ''
+    fail() { echo "go-module-project: $1"; exit 1; }
+
+    test -x ${tool.packages.default}/bin/hello || fail "the tool's default package lacks bin/hello"
+    test -x ${tool.packages.default}/bin/bye || fail "the tool's default package lacks bin/bye"
+    test -x ${tool.packages.bye}/bin/bye || fail "packages.bye lacks bin/bye"
+    test ! -e ${tool.packages.bye}/bin/hello || fail "packages.bye carries bin/hello"
+    ${tool.packages.hello}/bin/hello | grep -q hello || fail "packages.hello does not run"
+
+    report=${tool.packages.project-report}
+    jq -e '.gates[] | select(.gate == "lint") | .state == "skipped" and .why == "fixture proving a skipped gate reaches the report"' $report >/dev/null \
+      || fail "the tool's lint skip is not in its project-report"
+    test "$(jq '.gates | length' $report)" = 11 || fail "the project-report does not list every gate"
+    jq -e '.gates[] | select(.gate == "race") | .state == "on"' ${library.packages.project-report} >/dev/null \
+      || fail "the library's race gate is not on in its report"
+
+    test "$(cat ${failingTest}/testBuildFailure.exit)" != 0 || fail "a failing test did not fail checks.test"
+    grep -q 'SUM-FIXTURE-RED' ${failingTest}/testBuildFailure.log || fail "checks.test failed, but not on the failing test"
+    grep -q 'SUM-FIXTURE-RED' ${failingBuild}/testBuildFailure.log || fail "the library's packages.default did not run its tests"
+    grep -q 'is stale against generate row version' ${staleFresh}/testBuildFailure.log || fail "a stale generated file did not fail its freshness check"
+    grep -q '^+version 2' ${staleFresh}/testBuildFailure.log || fail "the freshness failure does not show the diff"
+
+    mkdir -p $out
+    cp $report $out/tool-report.json
+    echo "go-module-project: library and tool build and pass; unknown key, failing test and stale generated file are refused; the skip is reported" > $out/result
+  ''

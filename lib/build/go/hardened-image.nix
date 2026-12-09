@@ -455,6 +455,7 @@ let
     # database is mirrored once as a fixed-output derivation, never fetched at
     # build time.
     vulnDb ? null,
+    vendor ? null,
   }:
   let
     analysisGo = if goToolchain != null then goToolchain else pkgs.go;
@@ -469,12 +470,12 @@ let
     ''
       set -uo pipefail
       export HOME=$TMPDIR
-      export GOFLAGS=-mod=mod
+      export GOFLAGS=${if vendor == null then "-mod=mod" else "-mod=vendor"}
       export GOPATH=$TMPDIR/go
       cp -r "$src" ./source
       chmod -R u+w ./source
       cd ./source
-
+      ${pkgs.lib.optionalString (vendor != null) "cp -r ${vendor} ./vendor && chmod -R u+w ./vendor"}
       echo "== govulncheck: ${name} =="
 
       # THREE outcomes, not two. The previous version had two branches, so
@@ -496,7 +497,7 @@ let
       rc=0
       govulncheck $dbFlag ./... > "$TMPDIR/vuln.txt" 2>&1 || rc=$?
 
-      if ! grep -q "Your code is affected by" "$TMPDIR/vuln.txt"; then
+      if ! grep -qE "Your code is affected by|^No vulnerabilities found\.$" "$TMPDIR/vuln.txt"; then
         echo "== ${name}: govulncheck COULD NOT ANALYSE =="
         sed 's/^/    /' "$TMPDIR/vuln.txt" | head -n 40
         echo ""
@@ -606,6 +607,7 @@ let
     # Threaded to the conformance check, whose body is tlisp. Required there,
     # so a consumer that wants the check must supply it.
     tataraScript ? null,
+    binName ? name,
   }:
   let
     lib = pkgs.lib;
@@ -645,7 +647,7 @@ let
       inherit name tag created architecture;
       contents = baseContents;
       config = {
-        Entrypoint = if entrypoint != null then entrypoint else [ "/bin/${name}" ];
+        Entrypoint = if entrypoint != null then entrypoint else [ "/bin/${binName}" ];
         # Numeric, not the name. A Kubernetes runAsNonRoot admission check
         # cannot resolve a username against the image, so a named user makes
         # the pod fail to start with a confusing error.
@@ -659,13 +661,12 @@ let
       # rather than a store path that changes on every rebuild.
       extraCommands = ''
         mkdir -p bin
-        ln -s ${binary}/bin/${name} bin/${name}
+        ln -s ${binary}/bin/${binName} bin/${binName}
       '';
     };
 
     conformance = mkHardenedGoImageCheck pkgs {
-      inherit name image binary maxStorePaths execSmoke pie tataraScript;
-      binName = name;
+      inherit name image binary maxStorePaths execSmoke pie tataraScript binName;
       expectUser = "${toString hardenedBase.nonrootUid}:${toString hardenedBase.nonrootGid}";
     };
 

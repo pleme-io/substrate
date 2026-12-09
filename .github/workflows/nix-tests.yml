@@ -351,6 +351,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-project'
       - name: checks.blue-toolchain (lib/build/blue/toolchain.nix — the blueToolchain registry concept)
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-toolchain'
+      - name: checks.go-module-project (lib/build/go/module-project.nix — the Go module engine over its fixtures)
+        run: nix build --no-link -L '.#checks.x86_64-linux.go-module-project'
 
       - name: checks.go-minimal-image (lib/build/go — base-selection forcing-function)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image'

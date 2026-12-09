@@ -32,6 +32,7 @@
   #   proxyVendor     — use proxy vendor mode (default: false)
   #   packages        — Go packages to check (default: "./...")
   #   tags            — Go build tags
+  #   doCheck         — run the module's tests in the build (default: false)
   #   extraAttrs      — additional attrs passed to buildGoModule
   #   description     — package description
   #   homepage        — package homepage URL
@@ -44,6 +45,7 @@
     proxyVendor ? false,
     packages ? [ "./..." ],
     tags ? [],
+    doCheck ? false,
     extraAttrs ? {},
     description ? "${pname} - Go library build check",
     homepage ? null,
@@ -62,6 +64,7 @@
       (check.bool "proxyVendor" proxyVendor)
       (check.list "packages" packages)
       (check.list "tags" tags)
+      (check.bool "doCheck" doCheck)
       (check.attrs "extraAttrs" extraAttrs)
     ];
     pkgArgs = lib.concatStringsSep " " packages;
@@ -75,9 +78,8 @@
       then goLockfileBuilder.resolveVendorHash { inherit src; }
       else vendorHash;
   in goFloorBuild ({
-    inherit pname version src proxyVendor tags;
+    inherit pname version src proxyVendor tags doCheck;
     vendorHash = effectiveVendorHash;
-    doCheck = false;
     # Only compile — don't install binaries
     buildPhase = ''
       runHook preBuild
@@ -92,6 +94,12 @@
     meta = {
       inherit description license;
     } // lib.optionalAttrs (homepage != null) { inherit homepage; };
+  } // lib.optionalAttrs doCheck {
+    checkPhase = ''
+      runHook preCheck
+      go test ${pkgArgs}
+      runHook postCheck
+    '';
   } // extraAttrs);
 
   # Create an overlay of Go library checks from a definitions attrset.
