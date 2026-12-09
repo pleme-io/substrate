@@ -1,0 +1,6 @@
+{
+  "_comment": "The Go vulnerability database snapshot module-project.nix's vuln gate reads by default (vulndb.nix). rev is a golang/vulndb commit; modified is that commit's committer date; hash is the sparse checkout of data/osv at rev.",
+  "rev": "0986e63c18eb53a69c8db69e25db6499ba13d417",
+  "modified": "2026-12-09T19:11:26Z",
+  "hash": "sha256-xpa1YIaj+3c29Y3B/8gO8UFZDde0Ey9ceOzYwi3vtOE="
+}
