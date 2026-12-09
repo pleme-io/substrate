@@ -1,0 +1,14 @@
+name: hello
+module: example.com/hello
+version: 0.2.0
+kind: tool
+binaries: [hello, bye]
+image:
+  name: hello-image
+  binary: hello
+gates:
+  race: false
+  lint: .golangci.yml
+skips:
+  - gate: lint
+    why: fixture proving a skipped gate reaches the report

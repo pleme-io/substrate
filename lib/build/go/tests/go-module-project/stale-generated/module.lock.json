@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "spec_b3": "bcc8031eaaf993d492398a96b2f76a2a5b6bb8101273762fac41b572ce103bea",
+  "gosum_b3": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+  "name": "stale",
+  "module": "example.com/stale",
+  "version": "0.0.1",
+  "kind": "library",
+  "go": "1.26.0",
+  "vendor_hash": null,
+  "needs": [],
+  "binaries": [],
+  "generate": [
+    { "name": "version", "out": "VERSION.txt", "program": "./internal/gen", "inputs": [] }
+  ],
+  "checks": [],
+  "gates": {
+    "test": false,
+    "race": false,
+    "coverage_ratchet": null,
+    "mutation": null,
+    "reuse_ratchet": null,
+    "vuln": false,
+    "lint": null,
+    "catalog": null
+  },
+  "image": null,
+  "skips": []
+}

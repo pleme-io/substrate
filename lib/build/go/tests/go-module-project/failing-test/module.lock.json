@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "spec_b3": "1883d81888136e8f37afceba36badad0d1b31b3f96d8c97d73da4da71c1e827f",
+  "gosum_b3": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+  "name": "sum",
+  "module": "example.com/sum",
+  "version": "0.0.1",
+  "kind": "library",
+  "go": "1.26.0",
+  "vendor_hash": null,
+  "needs": [],
+  "binaries": [],
+  "generate": [],
+  "checks": [],
+  "gates": {
+    "test": true,
+    "race": false,
+    "coverage_ratchet": null,
+    "mutation": null,
+    "reuse_ratchet": null,
+    "vuln": false,
+    "lint": null,
+    "catalog": null
+  },
+  "image": null,
+  "skips": []
+}

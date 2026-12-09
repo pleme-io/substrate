@@ -1,0 +1,4 @@
+name: sum
+module: example.com/sum
+version: 0.0.1
+kind: library

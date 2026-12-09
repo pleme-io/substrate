@@ -669,6 +669,9 @@ jobs:
       - name: build/go/tests/package-builder-ferrite-test.nix (16 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-package-builder-ferrite'
 
+      - name: build/go/tests/module-lock-test.nix (43 assertions)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-module-lock'
+
   darwin-signature:
     name: darwin — build-time code signatures
     if: ${{ vars.PLEME_DARWIN_CI == 'on' }}

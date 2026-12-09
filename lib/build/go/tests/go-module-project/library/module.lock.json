@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "spec_b3": "c59ad57d3d2e0e3ceb736687c0f01ec87aefdd1064cb8fc65bc085faf7e99427",
+  "gosum_b3": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+  "name": "greet",
+  "module": "example.com/greet",
+  "version": "0.1.0",
+  "kind": "library",
+  "go": "1.26.0",
+  "vendor_hash": null,
+  "needs": [],
+  "binaries": [],
+  "generate": [
+    { "name": "words", "out": "words_gen.go", "program": "./internal/gen", "inputs": ["words.txt"] }
+  ],
+  "checks": [
+    { "name": "smoke", "program": "./internal/smoke", "stage": "ci" },
+    { "name": "smoke-after-merge", "program": "./internal/smoke", "stage": "post_merge" }
+  ],
+  "gates": {
+    "test": true,
+    "race": true,
+    "coverage_ratchet": "coverage.baseline",
+    "mutation": null,
+    "reuse_ratchet": null,
+    "vuln": true,
+    "lint": ".golangci.yml",
+    "catalog": null
+  },
+  "image": null,
+  "skips": []
+}

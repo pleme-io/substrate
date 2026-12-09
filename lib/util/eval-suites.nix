@@ -307,6 +307,10 @@ let
       min = 24;
       verdict = fromPassedTotal (import ../build/go/tests/lockfile-delta-schema-test.nix);
     };
+    "build/go/module-lock" = {
+      min = 43;
+      verdict = fromPassedTotal (import ../build/go/tests/module-lock-test.nix);
+    };
     "build/go/package-builder-ferrite" = {
       min = 16;
       verdict = fromPassedTotal (import ../build/go/tests/package-builder-ferrite-test.nix);

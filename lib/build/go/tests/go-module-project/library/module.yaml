@@ -1,0 +1,20 @@
+name: greet
+module: example.com/greet
+version: 0.1.0
+kind: library
+generate:
+  - name: words
+    out: words_gen.go
+    program: ./internal/gen
+    inputs: [words.txt]
+checks:
+  - name: smoke
+    program: ./internal/smoke
+    stage: ci
+  - name: smoke-after-merge
+    program: ./internal/smoke
+    stage: post_merge
+gates:
+  race: true
+  coverage_ratchet: coverage.baseline
+  lint: .golangci.yml
