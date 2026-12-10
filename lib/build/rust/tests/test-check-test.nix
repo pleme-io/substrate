@@ -285,6 +285,14 @@ let
         (tc.explain { who = "demo"; mode = "lockfile"; decl = { cargo = { }; }; }))
       "explain must say which runner produced checks.tests")
 
+    (testHelpers.mkTest "a-workspace-release-forwards-its-test-declaration"
+      ((builtins.functionArgs ((import ../workspace-release.nix) {
+        nixpkgs = null;
+        system = "none";
+        crate2nix = null;
+      })) ? tests)
+      "a workspace consumer must reach tool-release's tests declaration, or it cannot turn the per-crate checks off")
+
     (testHelpers.mkTest "default-declaration-is-tests-on"
       (tc.defaultDecl.enable && (tc.normalize "demo" { }).enable)
       "the default must be tests-ON; a default-off gate is the defect this file exists to close")

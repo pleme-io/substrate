@@ -47,8 +47,9 @@ in {
   devShellTargets ? [],
   devShellHook ? "",
   memberSource ? "workspace",
+  tests ? {},
   ...
 }:
   rustTool {
-    inherit toolName packageName src repo cargoNix buildInputs nativeBuildInputs crateOverrides devShellPackages devShellTargets devShellHook memberSource;
+    inherit toolName packageName src repo cargoNix buildInputs nativeBuildInputs crateOverrides devShellPackages devShellTargets devShellHook memberSource tests;
   }
