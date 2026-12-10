@@ -2,7 +2,8 @@
 #
 # TAB-separated: <name> <context k=v;k=v> <expect-run csv> <expect-skip csv>
 #
-# WHAT THIS PINS. A regeneration starts only when someone or factory-orchestrate
-# dispatches it, so the job carries no PLEME_CI gate: every run it is given selects it.
+# WHAT THIS PINS. A dispatch selects the regen job while CI is on. Like every
+# fleet reusable it is gated on PLEME_CI: the lint adds the unset rows, and
+# arming a canary is adding regen to its PLEME_CI_ON.
 
 dispatch	github.event_name=workflow_dispatch	regen	

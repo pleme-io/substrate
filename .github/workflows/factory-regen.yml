@@ -1,3 +1,5 @@
+# Regenerate one integration from one API spec revision, run every gate, push to main on green; on red push nothing and fail with a receipt.
+# jobs: { regen: { uses: pleme-io/substrate/.github/workflows/factory-regen.yml@main, with: { spec_sha: '${{ inputs.spec_sha }}', release: '${{ inputs.release }}', source-input: akeyless-terraform-resources, generate: generate } } }
 name: factory-regen
 
 on:
@@ -48,7 +50,7 @@ on:
         type: string
         default: ''
       runner:
-        description: 'Runner label. Empty: a private caller runs on vars.PRIVATE_BUILDER_RUNNER or pleme-private, a public caller on ubuntu-latest.'
+        description: 'Runner label. Empty routes by caller visibility: a private caller to vars.PRIVATE_BUILDER_RUNNER or pleme-private, a public caller to vars.RUNNER_PUBLIC_DEFAULT or pleme-public-org.'
         type: string
         default: ''
     secrets:
@@ -77,7 +79,8 @@ permissions:
 
 jobs:
   regen:
-    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    if: vars.PLEME_CI == 'on' || contains(fromJSON(vars.PLEME_CI_ON || '[]'), github.workflow)
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org')) }}
     outputs:
       outcome: ${{ steps.regen.outputs.outcome }}
       failed-gate: ${{ steps.regen.outputs.failed-gate }}
