@@ -1,5 +1,5 @@
 # Regenerate one integration from one API spec revision, run every gate, push to main on green; on red push nothing and fail with a receipt.
-# jobs: { regen: { uses: pleme-io/substrate/.github/workflows/factory-regen.yml@main, with: { spec_sha: '${{ inputs.spec_sha }}', release: '${{ inputs.release }}', source-input: akeyless-terraform-resources, generate: generate } } }
+# jobs: { regen: { uses: pleme-io/substrate/.github/workflows/factory-regen.yml@main, with: { spec_sha: '${{ inputs.spec_sha }}', release: '${{ inputs.release }}', spec-repo: example-org/example-api, source-input: example-spec-source, generate: generate } } }
 name: factory-regen
 
 on:
@@ -14,9 +14,9 @@ on:
         type: string
         default: ''
       spec-repo:
-        description: 'The spec repository, owner/name.'
+        description: 'The spec repository, owner/name. Required; there is no default.'
         type: string
-        default: 'akeylesslabs/akeyless-go'
+        required: true
       source-input:
         description: 'The flake input carrying the spec snapshots and forge-gen.toml (iac-forge-cli surface repos). Empty when the generator reads the spec directly.'
         type: string
@@ -35,6 +35,10 @@ on:
         default: ''
       verify:
         description: 'Extra flake refs built as gates, one per line, after every flake check and the default package of the runner''s system.'
+        type: string
+        default: ''
+      seams:
+        description: 'Consumer-owned paths, one per line, that a regeneration must leave byte-identical (restored to HEAD; red at gate seams otherwise).'
         type: string
         default: ''
       lock-file:
@@ -108,6 +112,7 @@ jobs:
           commands: ${{ inputs.commands }}
           verify: ${{ inputs.verify }}
           lock-file: ${{ inputs.lock-file }}
+          seams: ${{ inputs.seams }}
           branch: ${{ inputs.branch }}
           github-token: ${{ steps.token.outputs.token || github.token }}
       - if: always() && steps.regen.outputs.receipt-path != ''
