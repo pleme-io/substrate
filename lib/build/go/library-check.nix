@@ -8,7 +8,7 @@
 # Usage (standalone):
 #   goLibCheck = import "${substrate}/lib/go-library-check.nix";
 #   sdk-check = goLibCheck.mkGoLibraryCheck pkgs {
-#     pname = "akeyless-go-sdk";
+#     pname = "vendor-go-sdk";
 #     version = "2.0.0";
 #     src = fetchFromGitHub { ... };
 #     vendorHash = "sha256-...";

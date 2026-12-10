@@ -22,11 +22,11 @@ let
         flakeDeps.nix = [ "blackmatter" ];
         watch.enable = true;
       };
-      akeylesslabs = {
-        description = "Official Akeyless SDKs";
+      acme-labs = {
+        description = "Another org's SDKs";
         cloneMethod = "https";
         pushPolicy = "pr";
-        prSkill = "akeyless-pr-standards";
+        prSkill = "acme-pr-standards";
       };
       drzln = {
         description = "Personal repositories";
@@ -72,7 +72,7 @@ in
       let
         plain = [
           "pleme-io"
-          "akeylesslabs"
+          "acme-labs"
           "drzln"
         ];
         inFaces =
@@ -143,7 +143,7 @@ in
   a-workspace-without-extras-omits-the-keys = {
     expr =
       let
-        w = builtins.head (builtins.filter (x: x.name == "akeylesslabs") o.tendWorkspaces);
+        w = builtins.head (builtins.filter (x: x.name == "acme-labs") o.tendWorkspaces);
       in
       (w ? flake_deps) || (w ? watch);
     expected = false;
@@ -151,14 +151,14 @@ in
   pr-push-policy-reaches-the-workspace = {
     expr =
       let
-        w = builtins.head (builtins.filter (x: x.name == "akeylesslabs") o.tendWorkspaces);
+        w = builtins.head (builtins.filter (x: x.name == "acme-labs") o.tendWorkspaces);
       in
       {
         inherit (w) push_policy pr_skill;
       };
     expected = {
       push_policy = "pr";
-      pr_skill = "akeyless-pr-standards";
+      pr_skill = "acme-pr-standards";
     };
   };
   the-default-push-policy-omits-the-keys = {

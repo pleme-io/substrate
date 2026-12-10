@@ -1217,7 +1217,7 @@
     "banned-tool-lint" = {
       uses = "pleme-io/actions/banned-tool-lint@main";
       backend = "tatara-lisp";
-      role = "Fail on a NEW call site of a banned external tool (today: skopeo, replaced fleet-wide by doca). Matches INVOCATIONS -- a quoted exec argument, `command -v <tool>`, `<tool> copy|inspect|login|delete|list-tags|sync`, or a `#<tool>` nix attr -- never a mention in prose or a comment. Existing call sites are baselined and reported every run; a new one fails. The baseline is checked in BOTH directions: a row matching no call site also fails, so a converted call site must drop its row in the same change and the migration can observe its own completion. Scope is pleme-io-owned repos; akeylesslabs/* and akeyless-community/* are deliberately out of scope.";
+      role = "Fail on a NEW call site of a banned external tool (today: skopeo, replaced fleet-wide by doca). Matches INVOCATIONS -- a quoted exec argument, `command -v <tool>`, `<tool> copy|inspect|login|delete|list-tags|sync`, or a `#<tool>` nix attr -- never a mention in prose or a comment. Existing call sites are baselined and reported every run; a new one fails. The baseline is checked in BOTH directions: a row matching no call site also fails, so a converted call site must drop its row in the same change and the migration can observe its own completion. Scope is pleme-io-owned repos; other orgs' repos are deliberately out of scope.";
     };
     "bigorna" = {
       uses = "pleme-io/actions/bigorna@main";

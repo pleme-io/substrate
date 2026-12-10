@@ -43,7 +43,7 @@ the proxy-resolved tag:
    `// DEV-LOCAL pre-publish resolution (fleet sibling pattern). REMOVED at publish …`.
 
 **SDK carve-out (worlds-separate):** the four PRIVATE akeyless tools require
-`github.com/akeylesslabs/akeyless-go/v5 v5.0.22` with **NO replace** — the public
+`github.com/example-org/vendor-go/v5 v5.0.22` with **NO replace** — the public
 upstream SDK resolves from the module proxy at its pinned tag. It is named ONLY
 by the hand-written `internal/app/client_adapter.go`; the generated shell names
 no backend (TOOLGEN-03). Removing replaces NEVER touches the SDK require.
@@ -109,7 +109,7 @@ No `replace` directives (verified: `grep '=> '` empty for every entry below).
 | `auth-go/akeyless` | :go-library (sub) | public | `=> ../` (auth-go)<br>`=> ../../shikumi-go` |
 
 > `auth-go/akeyless` is the elevated SDK-backed sibling (imports the public
-> `akeyless-go/v5`); the four PRIVATE tools consume it via a `replace` plus the
+> `vendor-go/v5`); the four PRIVATE tools consume it via a `replace` plus the
 > SDK no-replace require. It is a SUB-MODULE inside the `auth-go` repo — **NO
 > separate catalog entry** — but it MUST be tagged before its tier-3 consumers.
 
@@ -177,14 +177,14 @@ AND the `replace` block at publish.
 |---|---|---|---|---|
 | `tundra-tfgen` | :go-tool | public | block `replace ( … )`: borealis, cli-go, errors-go, logging-go, shikumi-go, todoku-go, tundra-openapi | goToolReleaseFlakeBuilder + go-auto-release.yml |
 
-> "Vendor-free" = it names NO akeyless SDK (no `akeyless-go/v5` require), so it
+> "Vendor-free" = it names NO vendor SDK (no `vendor-go/v5` require), so it
 > stays PUBLIC. It still depends on tier-2 `tundra-openapi` + `borealis`, which
 > is why it lives at tier 3, not tier 1.
 
 ### PRIVATE akeyless tools (`:go-tool` / `:go-service`, repo `:private`)
 
 Each removes a grouped `replace ( … )` block ending `// REMOVED`. The
-`akeyless-go/v5 v5.0.22` require has **NO replace** and is left untouched
+`vendor-go/v5 v5.0.22` require has **NO replace** and is left untouched
 (worlds-separate). Tagged like any tool, but the repo is `private`.
 
 | Module | kind | visibility | pleme deps (replaces-to-remove) — SDK NOT removed | release mechanism |
@@ -226,7 +226,7 @@ A PRIVATE tool is a PUBLIC generated CLI shell (names NO akeyless backend —
 TOOLGEN-03 fails the forge on a leaked backend token via
 `go-tool-synthesizer::lower_guarded`) plus a hand-written private
 `internal/app/client_adapter.go` — the ONLY file that imports
-`akeyless-go/v5`. The repo is `:private` because of the adapter, not the shell.
+`vendor-go/v5`. The repo is `:private` because of the adapter, not the shell.
 This is why the SDK require survives the `replace` strip: it is consumed only by
 the closed-world adapter, resolved from the public proxy at the pinned tag.
 
@@ -276,7 +276,7 @@ reconcile) → **T4** (examples last).
 ## Internal-consistency verification
 
 Verified against every module's `go.mod`/`Cargo.toml` in the live fleet checkout
-on 2026-06-06 (`grep '^module' / '=> ' / akeyless-go/v5` per module):
+on 2026-06-06 (`grep '^module' / '=> ' / vendor-go/v5` per module):
 
 - **Acyclicity / monotone tiers.** Every module's pleme `require` closure points
   strictly to a lower (or equal-but-prerequisite) tier. No back-edge: tier-0
@@ -288,7 +288,7 @@ on 2026-06-06 (`grep '^module' / '=> ' / akeyless-go/v5` per module):
   one per pleme require. No pleme require lacks a replace; no replace lacks a
   require.
 - **SDK carve-out consistent.** The four private tools (and only those) require
-  `akeyless-go/v5 v5.0.22` with no replace; that require is excluded from every
+  `vendor-go/v5 v5.0.22` with no replace; that require is excluded from every
   replaces-to-remove list. `tundra-tfgen` has no SDK require → public.
 - **Sub-modules have no catalog entry.** `logging-go/console`, `logging-go/redact`,
   `metrics-go/otel`, `auth-go/akeyless`, `shikumi-go/diag` are listed under their

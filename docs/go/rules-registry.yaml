@@ -630,7 +630,7 @@ rules:
   # (owner: PRIM-auth / PRIM-token-cache; AUTH/CACHE restate the §4d auth shapes)
   - id: AUTH-10
     dimension: authentication-and-credentials
-    enforcement: "(owner: PRIM-auth) analyzer flags a hand-rolled per-cloud identity fetch; every cloud-backed auth method consumes an auth.CloudIdentityProvider (Identity(ctx)(string,error) returning an opaque base64 blob; Cloud() auth.Cloud); the cloud SDKs (and akeyless-go-cloud-id) are import-gated to a leaf wired behind an auth.CloudIdentityFunc carrier, and the auth-go core names no cloud vendor (WORLDS-SEPARATE)."
+    enforcement: "(owner: PRIM-auth) analyzer flags a hand-rolled per-cloud identity fetch; every cloud-backed auth method consumes an auth.CloudIdentityProvider (Identity(ctx)(string,error) returning an opaque base64 blob; Cloud() auth.Cloud); the cloud SDKs (and vendor-go-cloud-id) are import-gated to a leaf wired behind an auth.CloudIdentityFunc carrier, and the auth-go core names no cloud vendor (WORLDS-SEPARATE)."
   - id: AUTH-11
     dimension: authentication-and-credentials
     enforcement: "(owner: PRIM-auth) analyzer flags an ad-hoc per-tool rotation goroutine for a rotating credential (universal-identity / rotate-on-use token); it MUST be advanced via the Session rotation scheduler (auth.WithRotation + Session.RotateEvery under lifecycle supervision); the rotating value lives only inside the Session (CFG-09)."
@@ -639,7 +639,7 @@ rules:
     enforcement: "(owner: PRIM-auth) server-side inbound credential checks use the auth.ProducerCredentialValidator inverse seam (Validate(ctx,ValidationRequest)(*ValidationResult,error); a wrong credential is Valid=false with nil error, an outage is auth.ErrValidationUnavailable so receivers fail closed); the HTTP/SDK-backed impl is import-gated."
   - id: AUTH-13
     dimension: authentication-and-credentials
-    enforcement: "(owner: PRIM-auth) the multi-region/profile selector is a credential-free shikumi-loaded auth.Profile (kind + AccessType {universal_identity/k8s_via_gateway/gcp_audience/ca_cert} + gateway-config-URL token shape); a tool bridges it via auth.FromProfile (zero-dep) / akeyless.ResolverFromProfile (SDK, gated) — FromConfig-shape, never calls shikumi.Load."
+    enforcement: "(owner: PRIM-auth) the multi-region/profile selector is a credential-free shikumi-loaded auth.Profile (kind + AccessType {universal_identity/k8s_via_gateway/gcp_audience/ca_cert} + gateway-config-URL token shape); a tool bridges it via auth.FromProfile (zero-dep) / vendor.ResolverFromProfile (SDK, gated) — FromConfig-shape, never calls shikumi.Load."
   - id: CACHE-01
     dimension: authentication-and-credentials
     enforcement: "(owner: PRIM-token-cache) kenshou-go flags a tool hand-rolling on-disk token persistence; an on-disk auth-token cache is token-cache-go (tokencache.Cache): XDG-cache-rooted, 0600 files / 0700 dir, SHA-256-keyed by access-id (key never on disk verbatim), atomic temp+rename, Entry redacts under fmt + slog; New(opts...)+FromConfig(Config); Get treats expired as a miss and evicts, Evict is idempotent. Vendor-neutral (WORLDS-SEPARATE) — the akeyless coupling lives in the tool, not the cache."
@@ -683,7 +683,7 @@ rules:
     enforcement: "Concern 'Kubernetes admission webhook decode/encode + serving TLS' is owned by server-go/admission. Restated by NET-16. Built + committed."
   - id: PRIM-auth
     dimension: primitive-ownership
-    enforcement: "Concern 'authentication: cloud-identity, credential rotation, inbound-credential validation, region/profile selection' is owned by auth-go (the akeyless SDK kept in the gated auth-go/akeyless leaf). Restated by AUTH-10..AUTH-13. Built + committed."
+    enforcement: "Concern 'authentication: cloud-identity, credential rotation, inbound-credential validation, region/profile selection' is owned by auth-go (the vendor SDK kept in the gated auth-go/vendor leaf). Restated by AUTH-10..AUTH-13. Built + committed."
   - id: PRIM-token-cache
     dimension: primitive-ownership
     enforcement: "Concern 'on-disk auth-token cache' is owned by token-cache-go. No tool hand-rolls token persistence. Restated by CACHE-01. Built + committed."

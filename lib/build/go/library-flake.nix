@@ -18,10 +18,10 @@
 #         inherit nixpkgs;
 #         forge = forge or null;
 #       }) {
-#         name = "akeyless-go";
+#         name = "vendor-go";
 #         src = self;
 #         vendorHash = "sha256-...";           # null = no deps
-#         repo = "akeylesslabs/akeyless-go";   # optional — enables release/bump
+#         repo = "example-org/vendor-go";   # optional — enables release/bump
 #       };
 #   }
 #

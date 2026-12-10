@@ -3577,9 +3577,9 @@ the suffix is absent/mismatched); `library-flake.nix`/`workspace-release-flake.n
 accept `modRoot` so multi-module roots are tagged path-correctly
 ([VER-11](#dimension-versioning-and-compatibility-ver)); `go build ./...` in the
 Nix sandbox fails on suffix/import mismatch.
-*Demonstrated by:* akeyless-go is the live exemplar — go.mod declares
-`module github.com/akeylesslabs/akeyless-go/v5` and
-`go get .../akeyless-go/v5` resolves the v5.x line; the canonical example ships at
+*Demonstrated by:* vendor-go is the live exemplar — go.mod declares
+`module github.com/example-org/vendor-go/v5` and
+`go get .../vendor-go/v5` resolves the v5.x line; the canonical example ships at
 v1 with the bare path and documents the exact go.mod edit + import rewrite for a v2
 crossover.
 
@@ -3602,7 +3602,7 @@ sanctioned tagging path; a CI/branch-protection gate rejects any tag push not
 matching `^v\d+\.\d+\.\d+$` and any force-update/deletion of an existing `v*` tag;
 the module proxy enforces immutability downstream.
 *Demonstrated by:* the example's release workflow runs only `nix run .#release`;
-there is no `git tag` call anywhere; akeyless-go's published tags are all `vX.Y.Z`
+there is no `git tag` call anywhere; vendor-go's published tags are all `vX.Y.Z`
 (e.g. v5.0.22).
 
 **VER-04** — For a Go module the SINGLE source of truth for the version is the git
@@ -3684,7 +3684,7 @@ with [VER-02](#dimension-versioning-and-compatibility-ver)/[VER-07](#dimension-v
 MAJOR before it will create the tag (FSM gate); `go build ./...` fails if
 intra-module imports were not rewritten; a CI invariant asserts prior-major tags
 still resolve via the proxy after the transition.
-*Demonstrated by:* akeyless-go has crossed multiple majors and now sits at `/v5`
+*Demonstrated by:* vendor-go has crossed multiple majors and now sits at `/v5`
 with all prior major paths resolvable; the example documents the one-shot
 `bump -- major` + suffix-rewrite procedure and shows the CI gate rejecting a
 half-done transition.
@@ -3993,7 +3993,7 @@ Composes with [VER-02](#dimension-versioning-and-compatibility-ver)/
 increments) conjoins `major_suffix_ok ∧ all_intramodule_imports_rewritten ∧
 prior_major_resolvable` over one snapshot; `go build ./...` proves the import
 rewrite; a CI invariant asserts prior-major tags still resolve via the proxy.
-*Demonstrated by:* akeyless-go's `/v5` crossover is shown landing suffix + import
+*Demonstrated by:* vendor-go's `/v5` crossover is shown landing suffix + import
 rewrite in one validated snapshot; a split attempt is blocked at the
 `MajorCrossover` gate.
 
@@ -5184,7 +5184,7 @@ authentication surface; a tool never hand-rolls any of them.
 
 **AUTH-10** — Cloud-platform identity (AWS/Azure/GCP) flows through one shape:
 `auth.CloudIdentityProvider` (`Identity(ctx) (string, error)` returning an opaque
-base64 blob; `Cloud() auth.Cloud`). The cloud SDKs (and `akeyless-go-cloud-id`)
+base64 blob; `Cloud() auth.Cloud`). The cloud SDKs (and `vendor-go-cloud-id`)
 are import-gated to a leaf wired behind an `auth.CloudIdentityFunc` carrier; the
 `auth-go` core names no cloud vendor (WORLDS-SEPARATE). *Owned by*
 [PRIM-auth](#dimension-primitive-ownership-prim).
@@ -5206,7 +5206,7 @@ impl is import-gated.
 shikumi-loaded `auth.Profile` (`kind` + `AccessType`
 {`universal_identity`/`k8s_via_gateway`/`gcp_audience`/`ca_cert`} +
 gateway-config-URL token shape); a tool bridges it via `auth.FromProfile`
-(zero-dep) / `akeyless.ResolverFromProfile` (SDK, gated) — `FromConfig`-shape,
+(zero-dep) / `vendor.ResolverFromProfile` (SDK, gated) — `FromConfig`-shape,
 never calls `shikumi.Load`.
 
 **CACHE-01** — An on-disk auth-token cache is `token-cache-go`

@@ -194,7 +194,7 @@ let
             `discover = false` only stops the forge API call. tend still scans
             `baseDir` and reports every undeclared directory as `unknown` —
             correct as drift detection, wrong as an answer when the org is
-            not ours to track. Measured 2026-09-05: `akeylesslabs` holds 138
+            not ours to track. Measured 2026-09-05: another org holds 138
             directories, so `discover = false` alone traded one 403 warning
             for 138 `unknown` rows per run.
 
