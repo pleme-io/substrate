@@ -26,6 +26,15 @@ mod tests {
     }
 
     #[test]
+    fn home_is_writable() {
+        let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+        let dir = home.join(".cache").join("wt");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("probe"), "x").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("probe")).unwrap(), "x");
+    }
+
+    #[test]
     fn answer_is_42() {
         assert_eq!(super::answer(), 42);
     }

@@ -92,6 +92,7 @@ let
     expectedBuilderLogEntries = [
       "wt-core/src/lib.rs - answer (line 3) ... ok"
       "test tests::profile_is_honoured ... ok"
+      "test tests::home_is_writable ... ok"
       "test dev_dependencies_resolve ... ok"
       "test tests::negative_control_lever_is_unset ... FAILED"
     ];

@@ -279,6 +279,8 @@ rec {
         # loop, no pipe: a failing `cargo test` is the phase's exit status.
         buildPhase = ''
           runHook preBuild
+          export HOME="$TMPDIR/home"
+          mkdir -p "$HOME"
           export CARGO_BUILD_JOBS="''${CARGO_BUILD_JOBS:-$NIX_BUILD_CORES}"
           ${lib.concatMapStringsSep "\n" (run: "cargo ${lib.escapeShellArgs (argvFor run)}") cfg.runs}
           runHook postBuild
