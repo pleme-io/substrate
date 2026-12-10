@@ -116,6 +116,8 @@
       nativeBuildInputs = [ ansible python ];
 
       buildPhase = ''
+        export HOME="$TMPDIR"
+
         # Ensure galaxy.yml exists
         if [ ! -f galaxy.yml ]; then
           cp ${galaxyYml} galaxy.yml
