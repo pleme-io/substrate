@@ -135,7 +135,7 @@
 
       installPhase = ''
         mkdir -p $out
-        cp ${collectionName}.tar.gz $out/
+        cp ${namespace}-${name}-*.tar.gz $out/
         cp galaxy.yml $out/
       '';
     };
