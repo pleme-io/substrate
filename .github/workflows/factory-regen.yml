@@ -36,58 +36,53 @@ on:
         type: string
         default: ''
       verify:
-        description: 'Flake refs built after regeneration, one per line; each verdict goes in the pull request body and a failure reds the run.'
+        description: 'Extra flake refs built as gates, one per line, after every flake check and the default package of the runner''s system.'
         type: string
         default: ''
       lock-file:
         description: 'The GS v1 generation lock read for the receipt.'
         type: string
         default: 'iac-forge.lock'
-      base:
-        description: 'The pull request base. Empty uses the default branch.'
+      branch:
+        description: 'The branch a green regeneration is pushed to. Empty is the branch the run is on (main).'
         type: string
         default: ''
-      labels:
-        description: 'Labels on the pull request. Never automated: a regeneration is merged by a human.'
-        type: string
-        default: 'factory-regen'
       runner:
         description: 'Runner label. Empty: a private caller runs on vars.PRIVATE_BUILDER_RUNNER or pleme-private, a public caller on ubuntu-latest.'
         type: string
         default: ''
     secrets:
       app-id:
-        description: 'The factory App id. With app-private-key the pull request is opened by the App, so the caller''s checks run on it; without them by github.token, whose pull requests start no workflow.'
+        description: 'Optional factory App id. The push needs only github.token (contents: write); with the App the push also starts the repository''s push workflows (release).'
         required: false
       app-private-key:
-        description: 'The factory App private key.'
+        description: 'The factory App private key, read only with app-id.'
         required: false
     outputs:
-      changed:
-        description: '"true" when the regeneration changed the repository.'
-        value: ${{ jobs.regen.outputs.changed }}
-      pr-url:
-        description: 'The pull request opened or updated, empty when nothing changed.'
-        value: ${{ jobs.regen.outputs.pr-url }}
+      outcome:
+        description: 'landed | unchanged | red.'
+        value: ${{ jobs.regen.outputs.outcome }}
+      failed-gate:
+        description: 'The first red gate; empty when green.'
+        value: ${{ jobs.regen.outputs.failed-gate }}
+      commit:
+        description: 'The commit pushed to the branch, when one landed.'
+        value: ${{ jobs.regen.outputs.commit }}
       source:
         description: 'locked | overlay | none: where the spec came from.'
         value: ${{ jobs.regen.outputs.source }}
-      verified:
-        description: '"true" when every verify ref built.'
-        value: ${{ jobs.regen.outputs.verified }}
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   regen:
     runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
     outputs:
-      changed: ${{ steps.regen.outputs.changed }}
-      pr-url: ${{ steps.pr.outputs.pull-request-url }}
+      outcome: ${{ steps.regen.outputs.outcome }}
+      failed-gate: ${{ steps.regen.outputs.failed-gate }}
+      commit: ${{ steps.regen.outputs.commit }}
       source: ${{ steps.regen.outputs.source }}
-      verified: ${{ steps.regen.outputs.verified }}
     steps:
       - id: token
         uses: pleme-io/actions/github-token@main
@@ -95,11 +90,10 @@ jobs:
           app-id: ${{ secrets.app-id }}
           app-private-key: ${{ secrets.app-private-key }}
           app-permission-contents: write
-          app-permission-pull-requests: write
       - uses: actions/checkout@v4
         with:
           token: ${{ steps.token.outputs.app-token || github.token }}
-          ref: ${{ inputs.base }}
+          ref: ${{ inputs.branch }}
       - uses: pleme-io/actions/nix-setup@main
         with:
           github-token: ${{ steps.token.outputs.token || github.token }}
@@ -116,18 +110,10 @@ jobs:
           commands: ${{ inputs.commands }}
           verify: ${{ inputs.verify }}
           lock-file: ${{ inputs.lock-file }}
+          branch: ${{ inputs.branch }}
           github-token: ${{ steps.token.outputs.token || github.token }}
-      - id: pr
-        if: steps.regen.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v7
+      - if: always() && steps.regen.outputs.receipt-path != ''
+        uses: actions/upload-artifact@v4
         with:
-          token: ${{ steps.token.outputs.app-token || github.token }}
-          base: ${{ inputs.base }}
-          branch: ${{ steps.regen.outputs.branch }}
-          title: ${{ steps.regen.outputs.title }}
-          body-path: ${{ steps.regen.outputs.body-path }}
-          commit-message: ${{ steps.regen.outputs.title }}
-          labels: ${{ inputs.labels }}
-          delete-branch: false
-      - if: steps.regen.outputs.verified != 'true'
-        run: exit 1
+          name: factory-regen-receipt
+          path: ${{ steps.regen.outputs.receipt-path }}
