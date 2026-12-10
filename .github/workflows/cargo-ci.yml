@@ -204,6 +204,10 @@ on:
         description: 'Name of an artifact of this run holding a nix binary cache (file://) and an out-path file, imported into the store before flake-check builds, so a closure another job built is a store hit. Empty imports nothing; a missing artifact or a refused import leaves the build as it was.'
         type: string
         default: ''
+      flake-check-only:
+        description: 'Space-separated installables (e.g. .#checks.x86_64-linux.generation) built in place of the whole `nix flake check` when flake-check-shards is 1. Empty (the default) checks the whole flake, as before. For a repo whose flake carries checks that cannot build on a runner, naming the ones CI owns.'
+        type: string
+        default: ''
       flake-check-shards:
         description: 'Parallel flake-check jobs. 1 runs one `nix flake check`, as before. N > 1 lists the flake''s checks for the runner''s system, deals them round-robin into N groups and builds each group in its own job (nix-flake-check `only`), each importing closure-artifact; the flake-checks gate and build-targets run in the first. On a hosted runner the jobs run at once, so the check set takes about its longest group rather than its sum: blue''s 266 checks took 47 min in one job (land run 42506606488).'
         type: number
@@ -364,7 +368,7 @@ jobs:
       - uses: pleme-io/actions/nix-flake-check@main
         with:
           flake-args: ${{ inputs.flake-args }}
-          only: ${{ matrix.shard.only }}
+          only: ${{ matrix.shard.only || inputs.flake-check-only }}
           # Without this, a repo with a PRIVATE pleme-io git-crate dep fails
           # here on an HTTP 404 from api.github.com — nix's own GitHub fetcher
           # running anonymous. The sibling `cargo-test` leg never had this
