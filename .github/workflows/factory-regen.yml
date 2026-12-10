@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       spec_sha:
-        description: 'The spec repository commit to regenerate from (factory-orchestrate passes the observed sha). Empty regenerates from what the flake already locks.'
+        description: 'The spec revision: the git blob sha of the spec file, as factory-orchestrate passes it from eco. Empty regenerates from what the flake already locks.'
         type: string
         default: ''
       release:
@@ -17,10 +17,6 @@ on:
         description: 'The spec repository, owner/name.'
         type: string
         default: 'akeylesslabs/akeyless-go'
-      spec-path:
-        description: 'The spec file inside the spec repository.'
-        type: string
-        default: 'api/openapi.yaml'
       source-input:
         description: 'The flake input carrying the spec snapshots and forge-gen.toml (iac-forge-cli surface repos). Empty when the generator reads the spec directly.'
         type: string
@@ -106,7 +102,6 @@ jobs:
           spec-sha: ${{ inputs.spec_sha }}
           release: ${{ inputs.release }}
           spec-repo: ${{ inputs.spec-repo }}
-          spec-path: ${{ inputs.spec-path }}
           source-input: ${{ inputs.source-input }}
           source-ref: ${{ inputs.source-ref }}
           generate: ${{ inputs.generate }}

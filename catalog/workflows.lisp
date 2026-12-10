@@ -864,7 +864,7 @@
 (defworkflow factory-regen
   :file      "factory-regen.yml"
   :pattern   nix
-  :inputs    (spec_sha release spec-repo spec-path source-input source-ref generate commands verify lock-file branch runner)
+  :inputs    (spec_sha release spec-repo source-input source-ref generate commands verify lock-file branch runner)
   :outputs   (outcome failed-gate commit source)
   :secrets   (app-id app-private-key)
   :consumers 9)
