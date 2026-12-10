@@ -1,0 +1,8 @@
+# Case table for substrate/.github/workflows/factory-regen.yml
+#
+# TAB-separated: <name> <context k=v;k=v> <expect-run csv> <expect-skip csv>
+#
+# WHAT THIS PINS. A regeneration starts only when someone or factory-orchestrate
+# dispatches it, so the job carries no PLEME_CI gate: every run it is given selects it.
+
+dispatch	github.event_name=workflow_dispatch	regen	

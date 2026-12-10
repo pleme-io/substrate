@@ -1,0 +1,133 @@
+name: factory-regen
+
+on:
+  workflow_call:
+    inputs:
+      spec_sha:
+        description: 'The spec repository commit to regenerate from (factory-orchestrate passes the observed sha). Empty regenerates from what the flake already locks.'
+        type: string
+        default: ''
+      release:
+        description: 'The API release the revision belongs to, recorded in the pull request.'
+        type: string
+        default: ''
+      spec-repo:
+        description: 'The spec repository, owner/name.'
+        type: string
+        default: 'akeylesslabs/akeyless-go'
+      spec-path:
+        description: 'The spec file inside the spec repository.'
+        type: string
+        default: 'api/openapi.yaml'
+      source-input:
+        description: 'The flake input carrying the spec snapshots and forge-gen.toml (iac-forge-cli surface repos). Empty when the generator reads the spec directly.'
+        type: string
+        default: ''
+      source-ref:
+        description: 'A flake ref fetched as @SOURCE@ when source-input is empty.'
+        type: string
+        default: ''
+      generate:
+        description: 'The flake app that regenerates the repository (nix run .#<generate>). Empty runs none.'
+        type: string
+        default: ''
+      commands:
+        description: 'A JSON array of argv arrays run after generate, never through a shell; placeholders @SPEC_SHA@ @RELEASE@ @SPEC_FILE@ @SOURCE@.'
+        type: string
+        default: ''
+      verify:
+        description: 'Flake refs built after regeneration, one per line; each verdict goes in the pull request body and a failure reds the run.'
+        type: string
+        default: ''
+      lock-file:
+        description: 'The GS v1 generation lock read for the receipt.'
+        type: string
+        default: 'iac-forge.lock'
+      base:
+        description: 'The pull request base. Empty uses the default branch.'
+        type: string
+        default: ''
+      labels:
+        description: 'Labels on the pull request. Never automated: a regeneration is merged by a human.'
+        type: string
+        default: 'factory-regen'
+      runner:
+        description: 'Runner label. Empty: a private caller runs on vars.PRIVATE_BUILDER_RUNNER or pleme-private, a public caller on ubuntu-latest.'
+        type: string
+        default: ''
+    secrets:
+      app-id:
+        description: 'The factory App id. With app-private-key the pull request is opened by the App, so the caller''s checks run on it; without them by github.token, whose pull requests start no workflow.'
+        required: false
+      app-private-key:
+        description: 'The factory App private key.'
+        required: false
+    outputs:
+      changed:
+        description: '"true" when the regeneration changed the repository.'
+        value: ${{ jobs.regen.outputs.changed }}
+      pr-url:
+        description: 'The pull request opened or updated, empty when nothing changed.'
+        value: ${{ jobs.regen.outputs.pr-url }}
+      source:
+        description: 'locked | overlay | none: where the spec came from.'
+        value: ${{ jobs.regen.outputs.source }}
+      verified:
+        description: '"true" when every verify ref built.'
+        value: ${{ jobs.regen.outputs.verified }}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  regen:
+    runs-on: ${{ inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || 'ubuntu-latest') }}
+    outputs:
+      changed: ${{ steps.regen.outputs.changed }}
+      pr-url: ${{ steps.pr.outputs.pull-request-url }}
+      source: ${{ steps.regen.outputs.source }}
+      verified: ${{ steps.regen.outputs.verified }}
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          app-id: ${{ secrets.app-id }}
+          app-private-key: ${{ secrets.app-private-key }}
+          app-permission-contents: write
+          app-permission-pull-requests: write
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.token.outputs.app-token || github.token }}
+          ref: ${{ inputs.base }}
+      - uses: pleme-io/actions/nix-setup@main
+        with:
+          github-token: ${{ steps.token.outputs.token || github.token }}
+      - id: regen
+        uses: pleme-io/actions/factory-regen@main
+        with:
+          spec-sha: ${{ inputs.spec_sha }}
+          release: ${{ inputs.release }}
+          spec-repo: ${{ inputs.spec-repo }}
+          spec-path: ${{ inputs.spec-path }}
+          source-input: ${{ inputs.source-input }}
+          source-ref: ${{ inputs.source-ref }}
+          generate: ${{ inputs.generate }}
+          commands: ${{ inputs.commands }}
+          verify: ${{ inputs.verify }}
+          lock-file: ${{ inputs.lock-file }}
+          github-token: ${{ steps.token.outputs.token || github.token }}
+      - id: pr
+        if: steps.regen.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.token.outputs.app-token || github.token }}
+          base: ${{ inputs.base }}
+          branch: ${{ steps.regen.outputs.branch }}
+          title: ${{ steps.regen.outputs.title }}
+          body-path: ${{ steps.regen.outputs.body-path }}
+          commit-message: ${{ steps.regen.outputs.title }}
+          labels: ${{ inputs.labels }}
+          delete-branch: false
+      - if: steps.regen.outputs.verified != 'true'
+        run: exit 1
