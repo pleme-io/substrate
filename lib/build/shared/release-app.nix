@@ -22,7 +22,7 @@
 # NOWHERE, so leaving this unthreaded silently broke every consumer of this
 # app. Optional (`? null`) so a caller without fenix still evaluates -- forge
 # then fails LOUDLY naming DOCA_BIN rather than silently.
-{ pkgs, forgeCmd ? "forge", ociPush ? null }:
+{ pkgs, forgeCmd ? (import ../../util/versions.nix).forge.run, ociPush ? null }:
 
 rec {
   # ── Release App ───────────────────────────────────────────────────

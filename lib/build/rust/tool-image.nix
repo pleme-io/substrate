@@ -222,7 +222,7 @@ let
   # ============================================================================
   forgeCmd = if forge != null
     then "${forge}/bin/forge"
-    else "forge";
+    else (import ../../util/versions.nix).forge.run;
 
   imageReleaseModule = import ../../service/image-release.nix {
     pkgs = hostPkgs;

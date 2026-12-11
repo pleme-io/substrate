@@ -29,7 +29,7 @@
 # The runtime node a tool is launched with is a property of that tool, so it
 # belongs in the signature rather than in three string interpolations. Consumers
 # that need to pin something else now can, instead of waiting on this file.
-{ pkgs, forgeCmd ? "forge", nodeVersion ? pkgs.nodejs_22 }:
+{ pkgs, forgeCmd ? (import ../../util/versions.nix).forge.run, nodeVersion ? pkgs.nodejs_22 }:
 
 rec {
   exposeBin = built:

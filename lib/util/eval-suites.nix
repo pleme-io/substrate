@@ -131,6 +131,10 @@ let
     # ── wiring invariants ────────────────────────────────────────────
     # Seals the defect this campaign hand-fixed SEVEN times: a forge-push
     # provider that does not export DOCA_BIN. See the suite's own header.
+    "util/forge-fallback" = {
+      min = 100;
+      verdict = fromRunTests (import ./forge-fallback-tests.nix { inherit lib; });
+    };
     "util/forge-tool-env" = {
       min = 5;
       verdict = fromRunTests (import ./forge-tool-env-tests.nix { inherit lib; });

@@ -14,7 +14,7 @@
 #   mkHelmRenderTestApps - Pure-helm render tests: unittest + render-check apps
 {
   pkgs,
-  forgeCmd ? "forge",
+  forgeCmd ? (import ../util/versions.nix).forge.run,
   # doca (substrate's oci-push package), for mkHelmRepo. null = mkHelmRepo
   # throws naming it; every other function here is unaffected.
   ociPush ? null,

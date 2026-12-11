@@ -31,7 +31,7 @@
 # SKOPEO_BIN below is retained per MODULARIZE-DON'T-DELETE: forge's image-release
 # no longer reads it, but other forge subcommands still resolve it, and this app
 # is not the right place to decide that for them.
-{ pkgs, forgeCmd ? "forge", ociPush ? null }:
+{ pkgs, forgeCmd ? (import ../util/versions.nix).forge.run, ociPush ? null }:
 
 let
   linuxSystems = ["x86_64-linux" "aarch64-linux"];

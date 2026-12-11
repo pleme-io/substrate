@@ -559,6 +559,8 @@ jobs:
       # days; the suite's own header carries the receipts.
       - name: util/forge-tool-env (8 assertions — DOCA_BIN at every forge-push provider)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-forge-tool-env'
+      - name: util/forge-fallback (every forge resolver falls back to nix fetching forge)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-util-forge-fallback'
 
   infra-suites:
     name: infra — eval suites

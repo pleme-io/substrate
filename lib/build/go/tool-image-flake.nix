@@ -130,7 +130,7 @@ let
     # forge binary resolution: prefer the passed flake input, else PATH lookup.
     forgeCmd =
       if forge != null then "${forge.packages.${system}.default}/bin/forge"
-      else "forge";
+      else (import ../../util/versions.nix).forge.run;
 
     imageReleaseLib = import ../../service/image-release.nix {
       inherit pkgs forgeCmd;

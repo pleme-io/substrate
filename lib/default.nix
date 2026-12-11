@@ -65,7 +65,7 @@
   # Helper to get forge command
   forgeCmd = if forge != null
     then "${forge}/bin/forge"
-    else "forge";
+    else (import ./util/versions.nix).forge.run;
 
   # Import modular components
   configModule = import ./util/config.nix { inherit pkgs; };

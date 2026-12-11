@@ -532,7 +532,7 @@ let
   # nixpkgs alias (throws instead of returning missing).
   forgeCmd = if forge != null
     then "${forge}/bin/forge"
-    else "forge";
+    else (import ../../util/versions.nix).forge.run;
 
   # The one typed surface deciding which checks this builder emits.
   testCheck = import ./test-check.nix { inherit (hostPkgs) lib; };

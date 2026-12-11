@@ -21,7 +21,7 @@
 # Both apps are linux-CI operations (the runtime image is a linux dockerTools
 # build) — the same property mkImageReleaseApp has. Release happens in CI, not
 # on a developer mac.
-{ pkgs, forgeCmd ? "forge" }:
+{ pkgs, forgeCmd ? (import ../util/versions.nix).forge.run }:
 
 let
   check = import ../types/assertions.nix;

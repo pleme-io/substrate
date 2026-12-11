@@ -12,7 +12,7 @@
 {
   # Build a release app that builds all targets, tags, and uploads to GitHub.
   # Delegates to `forge tool release`.
-  mkReleaseApp = { hostPkgs, toolName, repo, language ? "rust", forgeCmd ? "forge", ... }: {
+  mkReleaseApp = { hostPkgs, toolName, repo, language ? "rust", forgeCmd ? (import ./versions.nix).forge.run, ... }: {
     type = "app";
     program = toString (hostPkgs.writeShellScript "${toolName}-release" ''
       set -euo pipefail
@@ -26,7 +26,7 @@
 
   # Build a version bump app.
   # Delegates to `forge tool bump`.
-  mkBumpApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? "forge", ... }: {
+  mkBumpApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? (import ./versions.nix).forge.run, ... }: {
     type = "app";
     program = toString (hostPkgs.writeShellScript "${toolName}-bump" ''
       set -euo pipefail
@@ -40,7 +40,7 @@
 
   # Build a check-all app that runs language-specific quality checks.
   # Delegates to `forge tool check`.
-  mkCheckAllApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? "forge", ... }: {
+  mkCheckAllApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? (import ./versions.nix).forge.run, ... }: {
     type = "app";
     program = toString (hostPkgs.writeShellScript "${toolName}-check-all" ''
       set -euo pipefail
@@ -58,7 +58,7 @@
   #
   # Run on each target platform to certify cross-platform builds.
   # The lock file is committed to the repo as proof of platform support.
-  mkLockPlatformApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? "forge", ... }: let
+  mkLockPlatformApp = { hostPkgs, toolName, language ? "rust", forgeCmd ? (import ./versions.nix).forge.run, ... }: let
     platform = hostPkgs.stdenv.hostPlatform.system;
   in {
     type = "app";

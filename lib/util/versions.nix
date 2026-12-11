@@ -95,6 +95,7 @@
     repo = "forge";
     url = "github:pleme-io/forge";
     # Consumers MUST: inputs.forge.inputs.nixpkgs.follows = "nixpkgs";
+    run = "nix run github:pleme-io/forge --";
   };
 
   # ── Build Configuration ────────────────────────────────────────────────
