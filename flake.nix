@@ -720,6 +720,15 @@ EOF2
               goToolchain = goToolchainFor system;
             };
 
+          go-private-modules =
+            (import ./lib/build/go/tests/private-modules-test.nix {
+              inherit pkgs;
+              goPkgs = (import ./lib/build/go/overlay.nix).mkGoPkgs {
+                inherit nixpkgs system;
+                goToolchain = goToolchainFor system;
+              };
+            }).check;
+
           go-reachability-agreement =
             import ./lib/security/tests/go-reachability-agreement-test.nix {
               inherit pkgs;
@@ -1041,6 +1050,7 @@ EOF2
         goServiceFlakeBuilder = ./lib/build/go/service-flake.nix;
         goToolImageFlakeBuilder = ./lib/build/go/tool-image-flake.nix;
         goActionReleaseFlakeBuilder = ./lib/build/go/action-release-flake.nix;
+        goPrivateModules = ./lib/build/go/private-modules.nix;
         # MINIMAL-PRODUCTION-IMAGE conformance-check generator — run any
         # built Go image through the strict-stack forcing-function.
         goMinimalImageCheckBuilder = ./lib/build/go/minimal-image-check.nix;
@@ -1144,6 +1154,7 @@ EOF2
         # Additive: no consumer reads `substrate.apps`, and adding the output
         # cannot change what any existing `packages`/`lib` consumer resolves.
         apps = eachSystem (system: (sdlc.mkVerbs { who = "substrate"; extraApps = {
+          go-private-lock = import ./lib/build/go/private-modules-lock-app.nix (import nixpkgs { inherit system; }) { };
           # Pushes through doca (oci-push) DIRECTLY rather than through
           # substrate's own mkImageReleaseApp, for a structural reason:
           # mkImageReleaseApp emits a `forge` invocation, and substrate resolves

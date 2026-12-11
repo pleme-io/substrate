@@ -698,6 +698,7 @@ in rec {
   #       host = "github.com"; credentialFile = "/nix/store/…"; };
   #   };
   goPrivateModuleBuilder = ./build/go/private-module.nix;
+  goPrivateModules = ./build/go/private-modules.nix;
   inherit ((import ./build/go/private-module.nix)) mkGoPrivateModule mkGoPrivateModuleOverlay replaceWithFlakeInputs;
 
   # ============================================================================

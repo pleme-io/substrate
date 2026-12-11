@@ -47,6 +47,7 @@
     tags ? [],
     doCheck ? false,
     extraAttrs ? {},
+    privateModules ? {},
     description ? "${pname} - Go library build check",
     homepage ? null,
     license ? pkgs.lib.licenses.asl20,
@@ -77,7 +78,8 @@
       if vendorHash == "__from-spec__"
       then goLockfileBuilder.resolveVendorHash { inherit src; }
       else vendorHash;
-  in goFloorBuild ({
+    privateModulesApply = import ./private-modules-apply.nix pkgs { inherit src privateModules; };
+  in goFloorBuild (privateModulesApply ({
     inherit pname version src proxyVendor tags doCheck;
     vendorHash = effectiveVendorHash;
     # Only compile — don't install binaries
@@ -100,7 +102,7 @@
       go test ${pkgArgs}
       runHook postCheck
     '';
-  } // extraAttrs);
+  } // extraAttrs));
 
   # Create an overlay of Go library checks from a definitions attrset.
   #

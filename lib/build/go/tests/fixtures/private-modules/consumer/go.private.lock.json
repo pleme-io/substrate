@@ -1,0 +1,16 @@
+{
+  "modules": {
+    "example.invalid/acme/secret@v0.0.0-20260720015034-7b16c0246fb5": {
+      "dir": "",
+      "lastModified": 1784512234,
+      "source": {
+        "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "owner": "acme",
+        "repo": "secret",
+        "rev": "7b16c0246fb515d94129a992cf61743f4e88cbe2",
+        "type": "github"
+      }
+    }
+  },
+  "schema": 1
+}

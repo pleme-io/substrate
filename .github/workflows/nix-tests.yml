@@ -375,6 +375,9 @@ jobs:
       - name: checks.web-static-spa-image (lib/build/web — port rule, no libc, shaped /bin/sh)
         run: nix build --no-link -L '.#checks.x86_64-linux.web-static-spa-image'
 
+      - name: checks.go-private-modules (lib/build/go — a private module builds offline from its pinned source, a wrong h1 fails)
+        run: nix build --no-link -L '.#checks.x86_64-linux.go-private-modules'
+
       - name: checks.go-reachability-agreement (lib/security — the trivy and grype paths give one verdict per Go finding)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-reachability-agreement'
 

@@ -110,6 +110,7 @@ let
     apps = {
       check-all = releaseHelpers.mkCheckAllApp releaseArgs;
       lock-platform = releaseHelpers.mkLockPlatformApp releaseArgs;
+      go-private-lock = import ./private-modules-lock-app.nix pkgs { modRoot = args.modRoot or null; privateModules = libArgs.privateModules or { }; };
     } // lib.optionalAttrs (repo != null) {
       # `repo` is required by `forge tool release` (the GitHub coordinate).
       # Go's pull-model publish is TAG-ONLY — release tags + pushes a semver

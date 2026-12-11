@@ -94,6 +94,7 @@ let
       };
       check-all = releaseHelpers.mkCheckAllApp releaseArgs;
       lock-platform = releaseHelpers.mkLockPlatformApp releaseArgs;
+      go-private-lock = import ./private-modules-lock-app.nix pkgs { modRoot = toolArgs.modRoot or null; privateModules = toolArgs.privateModules or { }; };
     } // lib.optionalAttrs (repo != null) {
       # `repo` is required by `forge tool release` (the GitHub coordinate).
       release = releaseHelpers.mkReleaseApp (releaseArgs // { inherit repo; });

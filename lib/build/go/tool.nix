@@ -87,6 +87,7 @@
     extraBuildInputs ? [],
     extraPostInstall ? "",
     extraAttrs ? {},
+    privateModules ? {},
     # Rewrite a bare-minor `go 1.N` to `go 1.N.0` in go.mod at build time.
     #
     # OPT-IN, and it must stay opt-in. The bare-minor trace below exists to
@@ -280,7 +281,9 @@
           install -m 0644 ${goDirectiveFacts.normalizedGoMod} ''${modRoot:-.}/go.mod
         '';
 
-  in builtins.seq goVersionAssert (goOverlayLib.assertGoFloor { what = pname; drv = pkgs.buildGoModule ({
+    privateModulesApply = import ./private-modules-apply.nix pkgs { inherit src modRoot privateModules; };
+
+  in builtins.seq goVersionAssert (goOverlayLib.assertGoFloor { what = pname; drv = pkgs.buildGoModule (privateModulesApply ({
     inherit pname version src proxyVendor doCheck tags;
     vendorHash = effectiveVendorHash;
 
@@ -302,7 +305,7 @@
   }
   // lib.optionalAttrs (subPackages != null) { inherit subPackages; }
   // lib.optionalAttrs (modRoot != null) { inherit modRoot; }
-  // extraAttrs); });
+  // extraAttrs)); });
 
   # Create a Nix overlay that provides multiple Go tools.
   #

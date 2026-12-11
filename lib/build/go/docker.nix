@@ -244,12 +244,13 @@ rec {
     # its /etc/{protocols,services,mime.types,passwd} references. Only
     # applied when `minimal`; set [] to opt out.
     goTags ? [ "timetzdata" "netgo" "osusergo" ],
+    privateModules ? {},
   }: let
     # This builder takes the CONSUMER's pkgs, so nothing here constrains WHICH
     # compiler runs. Floor it: a below-CVE-floor stdlib becomes an eval error
     # naming the fix, never a silently vulnerable artifact.
     goFloorBuild = args: (import ./overlay.nix).assertGoFloor {
-      what = "substrate.mkGoDocker"; drv = pkgs.buildGoModule args; };
+      what = "substrate.mkGoDocker"; drv = pkgs.buildGoModule (import ./private-modules-apply.nix pkgs { inherit src privateModules; } args); };
     tags = if minimal then goTags else [];
     binary = goFloorBuild {
       pname = name;

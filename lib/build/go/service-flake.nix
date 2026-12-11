@@ -95,6 +95,7 @@
   # directive than the channel default must pin the matching toolchain
   # here or the hermetic build fails on the directive.
   goVersion ? null,
+  privateModules ? {},
 }:
 let
   goOverlay = import ./overlay.nix;
@@ -131,7 +132,7 @@ let
       what = "substrate.mkGoServiceFlake";
       drv = (if goVersion == null
         then pkgs.buildGoModule
-        else pkgs.buildGoModule.override { go = pkgs.${goVersion}; }) args;
+        else pkgs.buildGoModule.override { go = pkgs.${goVersion}; }) (import ./private-modules-apply.nix pkgs { inherit src privateModules; } args);
     };
 
     # MINIMAL-PRODUCTION-IMAGE — the static-friendly Go build tags are

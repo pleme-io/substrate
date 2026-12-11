@@ -5427,17 +5427,18 @@ catch.
 Substrate Nix builders that package the Go (and Node) primitives. The macro law:
 one cross-language-identical surface so a consumer never re-learns the knobs.
 
-**BUILD-PRIV-01** — A pleme-io Go repo that imports a PRIVATE org module MUST
-build via `substrate.mkGoPrivateModule` (`lib/build/go/private-module.nix`), never
-an ad-hoc `buildGoModule` + `--impure`/`builtins.getEnv` token. The combined
-public+private closure is pinned by one `vendorHash`; the private fetch routes
-through exactly one typed shape — `privateFetch.kind = "deploy-token"` (FOD
-vendor-fetch; token materialized from a `/nix/store` `credentialFile` via git
-`insteadOf`, never the ambient env) or `"athens-goproxy"` (all fetches through a
-self-hosted Athens GOPROXY base URL). `GOPRIVATE`/`GONOSUMCHECK`/`GONOSUMDB` list
-the `privatePrefixes` (fail-closed if empty). The deploy token influences only
-*how* bytes are fetched, never *which* bytes land (pinned by `vendorHash`;
-cartorio-attestable). Preserves the LAYOUT-12/SEC-10 hermeticity contract.
+**BUILD-PRIV-01** — A pleme-io Go repo that imports a PRIVATE org module builds
+through the ordinary substrate Go builder, with no `replace`, no committed
+`vendor/` and no token in any derivation. Every Go builder reads `go.sum`, takes
+the modules matching `privateModules.patterns` (default `github.com/pleme-io/*`),
+fetches each at the full commit pinned in `go.private.lock.json` (written by
+`nix run .#go-private-lock`) through the evaluator's `access-tokens`, checks it
+against its `go.sum` `h1:`, and serves it to the `vendorHash` FOD from a
+`file://` GOPROXY. A repo with no lock file renders the public path unchanged.
+See [private-modules.md](private-modules.md). `substrate.mkGoPrivateModule`
+(`lib/build/go/private-module.nix`) stays for Athens and flake-input sourcing;
+its `deploy-token` kind reads a token from a store path and is not for new work.
+Preserves the LAYOUT-12/SEC-10 hermeticity contract.
 
 **BUILD-OCI-NODE-01** — A long-running Node.js **service** packaged as an OCI
 image MUST use `substrate.mkNodeDockerImage` (`lib/build/docker/node-image.nix`),

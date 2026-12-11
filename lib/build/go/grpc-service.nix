@@ -39,12 +39,13 @@
     architecture ? "amd64",
     env ? [],
     protobufDeps ? [],
+    privateModules ? {},
   }: let
     # This builder takes the CONSUMER's pkgs, so nothing here constrains WHICH
     # compiler runs. Floor it: a below-CVE-floor stdlib becomes an eval error
     # naming the fix, never a silently vulnerable artifact.
     goFloorBuild = args: (import ./overlay.nix).assertGoFloor {
-      what = "substrate.mkGrpcService"; drv = pkgs.buildGoModule args; };
+      what = "substrate.mkGrpcService"; drv = pkgs.buildGoModule (import ./private-modules-apply.nix pkgs { inherit src privateModules; } args); };
     # Contract probed ONCE against the real functor, not the assertGoFloor
     # wrapper above. See service-flake.nix for the full argument: `env` vs
     # top-level is a property of the resolved nixpkgs and has already inverted
