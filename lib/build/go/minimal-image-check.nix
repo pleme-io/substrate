@@ -81,10 +81,8 @@ let
     # (a server that then blocks/errors on missing config is a PASS — it
     # loaded). Set null to skip (e.g. binaries with no safe flag).
     execSmoke ? null,
-    # Substrings that, if found in ANY layer path, fail the check. These
-    # are the shell / coreutils / init / libc / pkg-mgr signatures.
-    forbidden ? [ "busybox" "/bin/sh" "/bin/bash" "-bash-" "coreutils" "/tini" "tini-"
-                  "ld-linux" "libc.so" "/apk" "apk-tools" "/apt" "/dnf" "/yum" ],
+    forbidden ? [ "busybox" "bin/sh" "bash" "coreutils" "tini" "ld-linux*" "libc.so*"
+                  "apk" "apk-tools" "apt" "apt-get" "dnf" "yum" ],
     # ELF sections the shipped binary MUST carry. The reason this predicate
     # exists: `.dep-v0` (the cargo-auditable dependency document) is a non-ALLOC
     # section, which is precisely what `strip --strip-all` removes — so the one
@@ -98,7 +96,17 @@ let
     lib = pkgs.lib;
     binPath = if binary != null then "${binary}/bin/${binName}" else "";
     execArgs = if execSmoke != null then lib.escapeShellArgs (execSmoke.args or []) else "";
-    forbiddenPat = lib.concatStringsSep "|" (map lib.escapeRegex forbidden);
+    globRe = c: lib.concatStringsSep "[^/]*" (map lib.escapeRegex (lib.splitString "*" c));
+    componentRe = c: "(${globRe c}|[0-9a-z]{32}-${globRe c}(-[^/]*)?)";
+    patternRe = p:
+      let comps = lib.filter (c: c != "") (lib.splitString "/" p);
+      in
+      if !(builtins.isString p) || comps == [ ] then
+        throw "mkMinimalImageCheck ${name}: forbidden entry ${builtins.toJSON p} names no path component"
+      else if lib.any (c: lib.hasPrefix "-" c || lib.hasSuffix "-" c) comps then
+        throw "mkMinimalImageCheck ${name}: forbidden entry ${builtins.toJSON p} is a substring fragment; entries match whole path components (\"bash\" matches bin/bash and the store name <hash>-bash-5.2, \"libc.so*\" matches libc.so.6)"
+      else "(^|/)${lib.concatMapStringsSep "/" componentRe comps}(/|$)";
+    forbiddenPat = lib.concatMapStringsSep "|" (p: "(${patternRe p})") forbidden;
   in
   pkgs.runCommand "minimal-image-check-${name}"
     {

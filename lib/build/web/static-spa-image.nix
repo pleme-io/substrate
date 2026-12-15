@@ -375,18 +375,17 @@ let
       # genuine shell would push it past the ceiling and fail there instead.
       forbidden = [
         "busybox"
-        "/bin/bash"
-        "-bash-"
+        "bash"
         "coreutils"
-        "/tini"
-        "tini-"
-        "ld-linux"
-        "libc.so"
-        "/apk"
+        "tini"
+        "ld-linux*"
+        "libc.so*"
+        "apk"
         "apk-tools"
-        "/apt"
-        "/dnf"
-        "/yum"
+        "apt"
+        "apt-get"
+        "dnf"
+        "yum"
       ];
       # serverBinary + cacert + passwd + group + tmp stub + assets + config = 7,
       # with one slot of headroom. This ceiling is only meetable because the

@@ -716,6 +716,8 @@ EOF2
         // nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasSuffix "linux" system) {
           go-minimal-image-serves =
             import ./lib/build/go/tests/minimal-image-serve-test.nix { inherit pkgs; };
+          go-minimal-image-forbidden =
+            import ./lib/build/go/tests/minimal-image-forbidden-test.nix { inherit pkgs; };
 
           # The hardened peer of the above: same fixture, built through
           # mkHardenedGoImage with nothing overridden, so a wrong default in

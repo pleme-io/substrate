@@ -370,6 +370,8 @@ jobs:
       # pending-unbuilt-check note that used to live at this spot.
       - name: checks.go-minimal-image-serves (lib/build/go — scratch base serves /health)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-serves'
+      - name: checks.go-minimal-image-forbidden (lib/build/go/minimal-image-check.nix — forbidden entries match whole path components)
+        run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-forbidden'
 
       - name: checks.go-hardened-image (lib/build/go — PIE, stripped, non-root, serves)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-hardened-image'
