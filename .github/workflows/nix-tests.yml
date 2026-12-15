@@ -383,6 +383,9 @@ jobs:
       - name: checks.go-reachability-agreement (lib/security — the trivy and grype paths give one verdict per Go finding)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-reachability-agreement'
 
+      - name: checks.cve-profiles (lib/security — each image profile's mitigations land on the package, and fail on the unmitigated set)
+        run: nix build --no-link -L '.#checks.x86_64-linux.cve-profiles'
+
       # CATALOG REFLECTION for the reusable-workflow library itself — the one
       # large substrate surface that had no catalog while lib/iroha and
       # lib/util/eval-suites both did. Derived from this very directory, so

@@ -754,6 +754,8 @@ EOF2
               tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
             };
 
+          cve-profiles = import ./lib/security/tests/cve-profiles-test.nix { inherit pkgs nixpkgs; };
+
           # ── every check above has a CI step (nix-tests.yml builds x86_64-linux) ──
           # Measured 2026-09-29: 9 of 26 checks had none. NOT VACUOUS: the
           # suite's `unwired-check-throws` case, and this check itself fails if a

@@ -2253,6 +2253,7 @@ in rec {
   # apply to it; every catalog entry it doesn't name costs it nothing
   # (ordinary Nix laziness, not machinery this primitive builds).
   mkHardenedPkgs = mkHardenedPkgsModule;
+  cveProfiles = import ./security/cve-profiles.nix;
 
   inherit (import ./security/go-module-floor.nix { inherit (pkgs) lib; })
     withGoModuleFloor
