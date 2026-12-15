@@ -185,9 +185,9 @@ let
           go mod edit -json > $TMPDIR/gomod.json
           if [ "$(jq -r .Module.Path $TMPDIR/gomod.json)" != ${lib.escapeShellArg lock.module} ]; then echo "go.mod declares module $(jq -r .Module.Path $TMPDIR/gomod.json); the lock says ${lock.module}"; fail=1; fi
           if [ "$(jq -r .Go $TMPDIR/gomod.json)" != ${lib.escapeShellArg lock.go} ]; then echo "go.mod declares go $(jq -r .Go $TMPDIR/gomod.json); the lock says ${lock.go}"; fail=1; fi
-          jq -c '[.Require[]? | {module: .Path, version: .Version}] | sort' $TMPDIR/gomod.json > $TMPDIR/requires.json
+          jq -c ${lib.escapeShellArg moduleLock.requiresFilter} $TMPDIR/gomod.json > $TMPDIR/requires.json
           echo ${lib.escapeShellArg (builtins.toJSON lock.needs)} | jq -c 'sort' > $TMPDIR/needs.json
-          if ! cmp -s $TMPDIR/requires.json $TMPDIR/needs.json; then echo "needs differs from go.mod's requires: $(cat $TMPDIR/needs.json) vs $(cat $TMPDIR/requires.json)"; fail=1; fi
+          if ! cmp -s $TMPDIR/requires.json $TMPDIR/needs.json; then echo "needs differs from go.mod's direct requires: $(cat $TMPDIR/needs.json) vs $(cat $TMPDIR/requires.json)"; fail=1; fi
           if [ "$fail" != 0 ]; then echo "${lock.name}: module.lock.json is stale; re-evaluate the spec"; exit 1; fi
         '';
       };

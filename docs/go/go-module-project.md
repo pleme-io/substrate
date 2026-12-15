@@ -58,7 +58,7 @@ keys the schema allows. All problems are listed at once.
 | `version` | semver, no `v` | package versions, image tag |
 | `kind` | `library` \| `package` \| `tool` \| `cli` \| `action` \| `service` | `packages.default`: the build check with tests for `library` and `package` (no binaries allowed), or all binaries for the rest (at least one required) |
 | `vendor_hash` | SRI or `null` | the vendor FOD; `null` exactly when `needs` is empty |
-| `needs[]` | `{module, version}` | `checks.lock-fresh` against `go.mod` requires |
+| `needs[]` | `{module, version}` | `checks.lock-fresh` against `go.mod`'s direct requires; `// indirect` rows are not needs |
 | `binaries[]` | `{name, path: ./...}` | `packages.<name>`; `tool`/`service` need one |
 | `generate[]` | `{name, out, program, inputs}` | `packages.generated-<name>`, `checks.generated-<name>-fresh` |
 | `checks[]` | `{name, program, stage}` | `push`/`ci`: `checks.<name>`; `post_merge`: `postMerge.<name>`; `release`: `release.<name>` |

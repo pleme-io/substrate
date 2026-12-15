@@ -25,6 +25,7 @@ let
   engineGates = [ "lock-fresh" "form" "vet" ];
   gateOrder = engineGates ++ gateKeys;
   kinds = [ "library" "package" "tool" "cli" "action" "service" ];
+  requiresFilter = "[.Require[]? | select(.Indirect != true) | {module: .Path, version: .Version}] | sort";
   libraryKinds = [ "library" "package" ];
   stages = [ "push" "ci" "post_merge" "release" ];
   reservedChecks = [ "lock-fresh" "form" "vet" "test" "lint" "vuln" "project" ];
@@ -183,5 +184,5 @@ let
   };
 in
 {
-  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds libraryKinds problems check read gateStates on report;
+  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds libraryKinds requiresFilter problems check read gateStates on report;
 }

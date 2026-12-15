@@ -81,6 +81,10 @@ pkgs.runCommand "go-module-project-test"
     jq -e '.gates[] | select(.gate == "race") | .state == "on"' ${library.packages.project-report} >/dev/null \
       || fail "the library's race gate is not on in its report"
 
+    echo '{"Require":[{"Path":"b.example/x","Version":"v1.0.0"},{"Path":"a.example/y","Version":"v0.2.0","Indirect":true}]}' > gomod.json
+    test "$(jq -c ${lib.escapeShellArg engine.moduleLock.requiresFilter} gomod.json)" = '[{"module":"b.example/x","version":"v1.0.0"}]' \
+      || fail "lock-fresh compares needs with indirect requires; needs lists direct requires only"
+
     test "$(cat ${failingTest}/testBuildFailure.exit)" != 0 || fail "a failing test did not fail checks.test"
     grep -q 'SUM-FIXTURE-RED' ${failingTest}/testBuildFailure.log || fail "checks.test failed, but not on the failing test"
     grep -q 'SUM-FIXTURE-RED' ${failingBuild}/testBuildFailure.log || fail "the library's packages.default did not run its tests"
