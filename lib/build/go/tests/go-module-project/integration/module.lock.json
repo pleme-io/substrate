@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "spec_b3": "025773e1fcef25dc7db810d0862b9671ae2a4377d9785805d8e7780b5352afe9",
+  "gosum_b3": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+  "name": "itest",
+  "module": "example.com/itest",
+  "version": "0.0.1",
+  "kind": "library",
+  "go": "1.26.0",
+  "vendor_hash": null,
+  "needs": [],
+  "binaries": [],
+  "generate": [],
+  "checks": [],
+  "gates": {
+    "test": false,
+    "race": false,
+    "coverage_ratchet": null,
+    "mutation": null,
+    "reuse_ratchet": null,
+    "vuln": false,
+    "lint": null,
+    "catalog": null
+  },
+  "image": null,
+  "skips": []
+}

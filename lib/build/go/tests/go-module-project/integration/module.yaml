@@ -1,0 +1,4 @@
+name: itest
+module: example.com/itest
+version: 0.0.1
+kind: library

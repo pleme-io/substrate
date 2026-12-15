@@ -40,6 +40,7 @@ outputs = { substrate, ... }: substrate.lib.goModule.project { src = ./.; };
 | `binaryArgs` | `{ }` | extra `mkGoTool` arguments for every binary (`versionLdflags`, `extraAttrs`, `description`); name, source, version and vendor hash stay the lock's |
 | `imageArgs` | `{ }` | extra `mkHardenedGoImage` arguments (`labels`, `versionPath`, `ports`, `env`); name and source stay the lock's |
 | `gateLowerings` | `{ }` | path gates the caller lowers: `{ <gate> = "<command>"; }` or a function of the system; each runs as `checks.gate-<gate>` in the module's work tree; a lowered `coverage_ratchet` replaces the engine's floor check; only path gates take a lowering |
+| `integration` | `null` | an integration suite: `{ tags ? [ "integration" ]; dir ? "."; pkgs ? p: [ ]; env ? { }; unfree ? [ ]; }` becomes `checks.integration`, `go test -tags <tags> -count=1 -v <dir>/...` in the module's work tree with `pkgs` on `PATH`; `p` is nixpkgs plus the engine's `packageOverlays`; `unfree` names the unfree packages allowed (`surrealdb`); tests start their own servers on ephemeral ports under `$TMPDIR`; a suite with no test file under its tags fails; the log is `go-test.log` in the check's output |
 
 `substrate.lib.goModule.projectFor { system; src; ... }` returns one system's
 outputs plus `lock` and `report`, for tests and composition.

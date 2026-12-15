@@ -12,6 +12,7 @@
   nixpkgs,
   goToolchainFor ? null,
   tataraScriptFor ? (_: null),
+  packageOverlays ? [ ],
   systems ? [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" "aarch64-linux" ],
 }:
 let
@@ -21,6 +22,7 @@ let
   goTool = import ./tool.nix;
   goLibraryCheck = import ./library-check.nix;
   goDevenv = import ./devenv.nix;
+  integrationSuite = import ./integration-suite.nix { inherit nixpkgs packageOverlays; };
   where = "substrate.lib.goModule.project";
 
   disjoint = what: a: b:
@@ -42,6 +44,7 @@ let
       binaryArgs ? { },
       imageArgs ? { },
       gateLowerings ? { },
+      integration ? null,
     }:
     let
       lowerings = if lib.isFunction gateLowerings then gateLowerings system else gateLowerings;
@@ -176,6 +179,22 @@ let
       };
       rowsAt = stages: lib.listToAttrs (map (r: lib.nameValuePair r.name (rowCheck r)) (lib.filter (r: lib.elem r.stage stages) lock.checks));
 
+      suite = integrationSuite.read { inherit system src; } integration;
+      integrationCheck = step "integration" {
+        cgo = on.race;
+        inputs = suite.inputs;
+        script = lib.concatStrings (lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}\n") suite.env) + ''
+          tests=$(go list -tags ${suite.tagList} -f '{{range .TestGoFiles}}{{.}} {{end}}{{range .XTestGoFiles}}{{.}} {{end}}' ${suite.pattern})
+          if [ -z "$(echo "$tests" | tr -d '[:space:]')" ]; then
+            echo "${lock.name}: integration has no test file under ${suite.dir} with tags ${suite.tagList}; a suite over no tests decides nothing"
+            exit 1
+          fi
+          set -o pipefail
+          mkdir -p $out
+          go test -tags ${suite.tagList} -count=1 -v ${lib.optionalString on.race "-race"} ${suite.pattern} 2>&1 | tee $out/go-test.log
+        '';
+      };
+
       lockFresh = step "lock-fresh" {
         inputs = [ tools.b3sum tools.jq ];
         script = ''
@@ -277,7 +296,8 @@ let
         // lib.optionalAttrs on.test { inherit test; }
         // lib.optionalAttrs on.lint { inherit lint; }
         // lib.optionalAttrs on.vuln { inherit vuln; }
-        // loweredChecks;
+        // loweredChecks
+        // lib.optionalAttrs (suite != null) { integration = integrationCheck; };
       premerge = disjoint "check" (gateChecks // generatedFresh // imageChecks) (rowsAt [ "push" "ci" ]);
 
       report = moduleLock.reportWith lowered lock;

@@ -29,9 +29,19 @@ let
   unloweredCatalog = builtins.tryEval (loweredOf { }).checks.project.drvPath;
 
   refused = builtins.tryEval (projectOf "unknown-key").packages.default.drvPath;
+
+  itestSrc = fixtures + "/integration";
+  itestWith = integration: engine.projectFor { inherit system vulnDb integration; src = itestSrc; };
+  itestBase = { dir = "./itest"; pkgs = p: [ p.postgresql p.nats-server ]; env = { FIXTURE_MARK = "env-reached"; }; };
+  itest = itestWith itestBase;
+  itestBare = itestWith (itestBase // { pkgs = _: [ ]; });
+  itestNone = itestWith null;
+  itestRefused = i: !(builtins.tryEval (itestWith i).checks.integration.drvPath).success;
+  itestScript = itest.checks.integration.drvAttrs.buildCommand;
   isLinux = lib.hasSuffix "linux" system;
 
   failingTest = pkgs.testers.testBuildFailure failing.checks.test;
+  itestBareFailure = pkgs.testers.testBuildFailure itestBare.checks.integration;
   failingBuild = pkgs.testers.testBuildFailure failing.packages.default;
   staleFresh = pkgs.testers.testBuildFailure stale.checks.generated-version-fresh;
 
@@ -63,6 +73,17 @@ let
     { what = "a lowered gate reaches checks and the system argument"; ok = loweredTool.checks ? gate-catalog && lib.hasInfix "LOWERED-CATALOG-${system}" loweredTool.checks.gate-catalog.drvAttrs.buildCommand; }
     { what = "a gate the lock leaves null is not lowered"; ok = !((toolWith { gateLowerings = { mutation = "true"; }; }).checks ? gate-mutation); }
     { what = "a set catalog gate without a lowering is refused"; ok = !unloweredCatalog.success; }
+    { what = "no integration, no integration check"; ok = !(itestNone.checks ? integration) && !(tool.checks ? integration); }
+    { what = "an integration suite is a check"; ok = itest.checks ? integration && itest.checks.integration.name == "itest-integration"; }
+    { what = "the integration tags and dir reach go test"; ok = lib.hasInfix "go test -tags integration -count=1 -v  ./itest/..." itestScript; }
+    { what = "several tags join with a comma"; ok = lib.hasInfix "-tags integration,stores " (itestWith (itestBase // { tags = [ "integration" "stores" ]; })).checks.integration.drvAttrs.buildCommand; }
+    { what = "the integration env is exported"; ok = lib.hasInfix "export FIXTURE_MARK=env-reached" itestScript; }
+    { what = "the integration pkgs are on PATH"; ok = lib.any (d: lib.getName d == "postgresql") itest.checks.integration.nativeBuildInputs && lib.any (d: lib.getName d == "nats-server") itest.checks.integration.nativeBuildInputs; }
+    { what = "an unknown integration key is refused"; ok = itestRefused (itestBase // { bogus = 1; }); }
+    { what = "an integration dir outside the module is refused"; ok = itestRefused (itestBase // { dir = "./absent"; }) && itestRefused (itestBase // { dir = "../x"; }); }
+    { what = "an empty tag list is refused"; ok = itestRefused (itestBase // { tags = [ ]; }); }
+    { what = "a bad env name is refused"; ok = itestRefused (itestBase // { env = { "1BAD" = "x"; }; }); }
+    { what = "an unfree package is refused unless named in unfree"; ok = itestRefused (itestBase // { pkgs = p: [ p.surrealdb ]; }) && !(itestRefused (itestBase // { pkgs = p: [ p.surrealdb ]; unfree = [ "surrealdb" ]; })); }
   ];
   badFacts = builtins.filter (f: !f.ok) evalFacts;
 in
@@ -79,7 +100,7 @@ pkgs.runCommand "go-module-project-test"
       tool.packages.hello
       tool.packages.bye
       loweredTool.checks.gate-catalog
-    ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image ];
+    ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image itest.checks.integration itest.checks.project ];
   }
   ''
     fail() { echo "go-module-project: $1"; exit 1; }
@@ -107,6 +128,12 @@ pkgs.runCommand "go-module-project-test"
     grep -q 'is stale against generate row version' ${staleFresh}/testBuildFailure.log || fail "a stale generated file did not fail its freshness check"
     grep -q '^+version 2' ${staleFresh}/testBuildFailure.log || fail "the freshness failure does not show the diff"
 
+    ${lib.optionalString isLinux ''
+      grep -q -- '--- PASS: TestPostgres' ${itest.checks.integration}/go-test.log || fail "the integration suite did not pass TestPostgres"
+      grep -q -- '--- PASS: TestNats' ${itest.checks.integration}/go-test.log || fail "the integration suite did not pass TestNats"
+      ! grep -q -- 'TestValkey' ${itest.checks.integration}/go-test.log || fail "the integration tag ran a stores test"
+      grep -q 'is not on PATH' ${itestBareFailure}/testBuildFailure.log || fail "an integration suite without its pkgs did not fail on the missing binary"
+    ''}
     mkdir -p $out
     cp $report $out/tool-report.json
     echo "go-module-project: library and tool build and pass; unknown key, failing test and stale generated file are refused; the skip is reported" > $out/result
