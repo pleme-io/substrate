@@ -21,6 +21,7 @@ let
         exclude = [ ".github" ];
         flakeDeps.nix = [ "blackmatter" ];
         watch.enable = true;
+        pushAhead = true;
       };
       acme-labs = {
         description = "Another org's SDKs";
@@ -167,6 +168,34 @@ in
         w = builtins.head (builtins.filter (x: x.name == "drzln") o.tendWorkspaces);
       in
       (w ? push_policy) || (w ? pr_skill);
+    expected = false;
+  };
+  push-ahead-reaches-the-workspace = {
+    expr = (builtins.head (builtins.filter (x: x.name == "pleme-io") o.tendWorkspaces)).push_ahead or null;
+    expected = true;
+  };
+  the-default-push-ahead-omits-the-key = {
+    expr = map (n: (builtins.head (builtins.filter (x: x.name == n) o.tendWorkspaces)) ? push_ahead) [
+      "acme-labs"
+      "drzln"
+    ];
+    expected = [
+      false
+      false
+    ];
+  };
+  push-ahead-on-a-pr-org-throws = {
+    expr =
+      (builtins.tryEval (
+        builtins.deepSeq
+          (kata.mkOrgs {
+            orgs.bad = {
+              pushPolicy = "pr";
+              pushAhead = true;
+            };
+          }).tendConfig
+          null
+      )).success;
     expected = false;
   };
   # The whole config is one attrset; the consumer's only job is toJSON.

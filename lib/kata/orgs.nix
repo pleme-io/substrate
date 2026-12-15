@@ -88,6 +88,9 @@
 #         pushPolicy  ? "main" — "main" | "pr": what tend's clean-git hooks
 #                        tell a session to do with unpushed work here.
 #         prSkill     ? null   — the skill a "pr" org's instruction names.
+#         pushAhead   ? false  — tend's daemon fast-forward-pushes a clean,
+#                        ahead-only default branch. A "pr" org with it on
+#                        is a typed throw: pushing main is what "pr" forbids.
 #         extraConfig ? { }    — merged last into the workspace attrs, for
 #                        a tend key this letter does not model yet.
 #       };
@@ -247,6 +250,11 @@ let
           default = "main";
           description = "pushPolicy: main or pr. Renders tend's `push_policy`, which words the clean-git hooks' instruction: push main, or commit on a branch and open a PR. Emitted only when not main.";
         };
+        pushAhead = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "tend's `push_ahead`: the daemon fast-forward-pushes a clean, ahead-only default branch to its upstream. Requires pushPolicy main; a pr org with it on is a typed throw. Emitted only when true.";
+        };
         prSkill = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
@@ -295,6 +303,11 @@ in
                 pushPolicy
                 ;
               prSkill = o.prSkill or null;
+              pushAhead =
+                if (o.pushAhead or false) && pushPolicy != "main" then
+                  throw "kata.orgs: org '${name}' has pushAhead = true with pushPolicy = ${builtins.toJSON pushPolicy}; pushing the default branch is what a pr org forbids."
+                else
+                  o.pushAhead or false;
               description = o.description or name;
               discover = o.discover or true;
               sync = o.sync or true;
@@ -335,6 +348,7 @@ in
         // optionalAttrs (o.watch != null) { watch = o.watch; }
         // optionalAttrs (o.pushPolicy != "main") { push_policy = o.pushPolicy; }
         // optionalAttrs (o.prSkill != null) { pr_skill = o.prSkill; }
+        // optionalAttrs o.pushAhead { push_ahead = true; }
         // o.extraConfig;
 
       # ── ★ ONE SOURCE FOR BOTH INDEXES ─────────────────────────────────
