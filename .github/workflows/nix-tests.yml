@@ -353,6 +353,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-toolchain'
       - name: checks.go-module-project (lib/build/go/module-project.nix — the Go module engine over its fixtures)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-module-project'
+      - name: checks.kind-run (lib/build/helm/kind-run — the kind chart runner's plan, failure path and cleanup)
+        run: nix build --no-link -L '.#checks.x86_64-linux.kind-run'
 
       - name: checks.go-minimal-image (lib/build/go — base-selection forcing-function)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image'

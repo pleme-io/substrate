@@ -185,6 +185,17 @@
         pkgs = import nixpkgs { inherit system; };
       };
 
+    kindRunFor = system: import ./lib/build/helm/kind-run.nix {
+      pkgs = import nixpkgs { inherit system; };
+      goToolchain = goToolchainFor system;
+    };
+    kindRunFixture = system: values: import ./lib/build/helm/tests/kind-run/fixture.nix {
+      pkgs = import nixpkgs { inherit system; };
+      kindRun = kindRunFor system;
+      imagePkgs = import nixpkgs { system = builtins.replaceStrings [ "darwin" ] [ "linux" ] system; };
+      inherit values;
+    };
+
     goModuleEngine = import ./lib/build/go/module-project.nix {
       inherit nixpkgs goToolchainFor systems;
       tataraScriptFor = system: inputs.tatara-lisp.packages.${system}.tatara-script;
@@ -262,6 +273,7 @@ EOF2
           blue-project = import ./lib/tests/blue-project-test.nix { inherit pkgs; };
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
           go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };
+          kind-run = (kindRunFor system).runner;
 
           # FORMATTERS — the registry's refusals plus one round trip per
           # language: the editor argv applied twice is a fixed point, and the
@@ -1216,6 +1228,9 @@ EOF2
 
         packages = eachSystem (system: {
           gen = genFor system;
+          kind-run = (kindRunFor system).runner;
+          kind-run-fixture = kindRunFixture system { };
+          kind-run-fixture-broken = kindRunFixture system { image = "kind-run-absent:0.0.0"; };
 
           # ── ★ THE FLEET RUST TOOLCHAIN, FOR THE *DEV* PLANE ──────────────
           #

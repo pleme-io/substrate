@@ -153,6 +153,8 @@
     ociPush = ociPushPkg;
   };
 
+  kindRunModule = import ./build/helm/kind-run.nix { inherit pkgs goToolchain; };
+
   # Shared cross-cutting middleware (typed, language-agnostic)
   sharedDockerModule = import ./build/shared/docker-image.nix { inherit pkgs; };
   sharedReleaseModule = import ./build/shared/release-app.nix {
@@ -1575,6 +1577,8 @@ in rec {
     mkHelmRender
     mkHelmRelease
     mkHelmRenderTestApps;
+  inherit (kindRunModule) mkKindRun mkKindRunApp;
+  kindRun = kindRunModule.runner;
   # Note: mkHelmLintApp/PackageApp/PushApp/ReleaseApp/TemplateApp were
   # listed historically but never defined in helm-build.nix; the typed
   # SDLC entry points are mkHelmSdlcApps + mkHelmAllApps.

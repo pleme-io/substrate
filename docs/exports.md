@@ -112,6 +112,24 @@ Key differences from `rust-tool-release`:
 - Native binary wrapped with runtime deps on PATH for local testing
 - No GitHub release artifacts -- images only
 
+### Chart integration on kind (`lib/build/helm/kind-run.nix`)
+
+`mkKindRun { name; releases = [ { name; namespace ? "default"; chart; values ? [ ]; } ]; images ? [ ]; timeout ? "300s"; nodeImage ? ""; keep ? false; artifacts ? ""; }`
+returns a runnable derivation (`bin/kind-run-<name>`); `mkKindRunApp` returns the
+same as a flake app. A `values` entry is an attribute set (written as JSON) or a
+file. The runner creates a kind cluster with its own kubeconfig, loads every image
+archive (gunzipping `.tar.gz`), runs `helm upgrade --install --wait` per release,
+and on failure keeps `kubectl get pods`/`events`, `describe pods`, pod logs and
+`kind export logs` under `diagnose/`. It deletes the cluster on every path unless
+`keep`. It prints a JSON receipt (also `receipt.json`) and exits 0 pass, 1 a release
+failed, 2 the cluster or an image did not come up or did not go away. It needs a
+container runtime kind can use (docker or podman) on the host, so it runs as an
+app, not inside a sandbox. `--plan` prints the steps and runs nothing.
+
+| Output | Proof |
+|---|---|
+| `packages.<system>.kind-run`, `lib.<system>.kindRun`, `lib.<system>.mkKindRun` | `checks.<system>.kind-run` (unit tests: plan, failure diagnosis, cleanup on every path); `packages.<system>.kind-run-fixture` and `kind-run-fixture-broken` for a live pass and a live fail |
+
 ### Service
 
 | Export | Source | Description |
