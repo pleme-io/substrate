@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "spec_b3": "e45f90cc68fb0b4ff8bd19c1afd55946c75a6831a7c594fbfc1d7f66a56c7f32",
+  "gosum_b3": "8a11ac24421f97cab13ecba28e965c4a8a261a52f9fa90d0529c2784c94cc160",
+  "name": "hello",
+  "module": "example.com/hello",
+  "version": "0.2.0",
+  "kind": "tool",
+  "go": "1.26.0",
+  "vendor_hash": "sha256-uPqabZgQGQulf+F3BvMLhv4O0h5jOq12F7K60u5xjtA=",
+  "needs": [
+    { "module": "github.com/google/go-cmp", "version": "v0.7.0" }
+  ],
+  "binaries": [
+    { "name": "hello", "path": "./cmd/hello" },
+    { "name": "bye", "path": "./cmd/bye" }
+  ],
+  "generate": [],
+  "checks": [],
+  "gates": {
+    "test": true,
+    "race": false,
+    "coverage_ratchet": null,
+    "mutation": null,
+    "reuse_ratchet": null,
+    "vuln": true,
+    "lint": ".golangci.yml",
+    "catalog": null
+  },
+  "image": { "name": "hello-image", "binary": "hello" },
+  "skips": [
+    { "gate": "lint", "why": "fixture proving a skipped gate reaches the report" }
+  ]
+}

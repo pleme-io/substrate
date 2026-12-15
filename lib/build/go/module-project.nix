@@ -22,6 +22,7 @@ let
   goTool = import ./tool.nix;
   goLibraryCheck = import ./library-check.nix;
   goDevenv = import ./devenv.nix;
+  goImports = import ./imports.nix { inherit lib; };
   integrationSuite = import ./integration-suite.nix { inherit nixpkgs packageOverlays; };
   where = "substrate.lib.goModule.project";
 
@@ -67,7 +68,7 @@ let
       vendor =
         if vendorHash == null then null
         else (pkgs.buildGoModule (privateApply {
-          pname = lock.name;
+          pname = "${lock.name}-imports-${goImports.identity (goImports.read { inherit src; inherit (lock) module; })}";
           inherit (lock) version;
           inherit src vendorHash;
         })).goModules;

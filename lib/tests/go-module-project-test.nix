@@ -11,6 +11,8 @@ let
   stale = projectOf "stale-generated";
 
   toolSrc = fixtures + "/tool";
+  newImport = projectOf "new-import";
+  vendorOf = p: lib.head (lib.head (lib.filter lib.isList (builtins.split "cp -r ([^ ]*-go-modules) ./vendor" p.checks.lock-fresh.drvAttrs.buildCommand)));
   toolWith = extra: engine.projectFor ({ inherit system vulnDb; src = toolSrc; } // extra);
   privateOff = toolWith { privateModules = { enable = false; }; };
   versioned = toolWith { binaryArgs = { versionLdflags = { "main.version" = "fixture"; }; }; };
@@ -74,6 +76,7 @@ let
     { what = "a gate the lock leaves null is not lowered"; ok = !((toolWith { gateLowerings = { mutation = "true"; }; }).checks ? gate-mutation); }
     { what = "a set catalog gate without a lowering is refused"; ok = !unloweredCatalog.success; }
     { what = "the vuln gate runs with the binaries' CGO_ENABLED and their C compiler"; ok = lib.hasInfix "export CGO_ENABLED=${toString tool.packages.default.CGO_ENABLED}" tool.checks.vuln.drvAttrs.buildCommand && (toString tool.packages.default.CGO_ENABLED != "1" || lib.any (i: i.isGNU or false || i.isClang or false) tool.checks.vuln.nativeBuildInputs); }
+    { what = "a new import of a required module changes the vendor identity"; ok = vendorOf tool != vendorOf newImport && lib.hasInfix "-imports-" (vendorOf tool); }
     { what = "no integration, no integration check"; ok = !(itestNone.checks ? integration) && !(tool.checks ? integration); }
     { what = "an integration suite is a check"; ok = itest.checks ? integration && itest.checks.integration.name == "itest-integration"; }
     { what = "the integration tags and dir reach go test"; ok = lib.hasInfix "go test -tags integration -count=1 -v  ./itest/..." itestScript; }
