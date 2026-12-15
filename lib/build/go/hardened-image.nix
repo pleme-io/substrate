@@ -456,20 +456,25 @@ let
     # build time.
     vulnDb ? null,
     vendor ? null,
+    cgo ? false,
+    tags ? [ ],
   }:
   let
     analysisGo = if goToolchain != null then goToolchain else pkgs.go;
+    db = if vulnDb != null then vulnDb else import ./vulndb.nix { inherit pkgs; };
+    tagsFlag = pkgs.lib.optionalString (tags != [ ]) "-tags ${pkgs.lib.concatStringsSep "," tags}";
   in
   pkgs.runCommand "govulncheck-${name}"
     {
-      nativeBuildInputs = [ pkgs.govulncheck analysisGo pkgs.cacert ];
+      nativeBuildInputs = [ pkgs.govulncheck analysisGo pkgs.cacert ] ++ pkgs.lib.optional cgo pkgs.stdenv.cc;
       inherit src;
       strictMode = if strict then "1" else "0";
-      dbFlag = if vulnDb == null then "" else "-db file://${vulnDb}";
+      dbFlag = "-db file://${db}";
     }
     ''
       set -uo pipefail
       export HOME=$TMPDIR
+      export CGO_ENABLED=${if cgo then "1" else "0"}
       export GOFLAGS=${if vendor == null then "-mod=mod" else "-mod=vendor"}
       export GOPATH=$TMPDIR/go
       cp -r "$src" ./source
@@ -495,7 +500,7 @@ let
       # Measured: it did, and the differential that "proved" the fix was itself
       # a false proof until the failure REASON was read rather than the code.
       rc=0
-      govulncheck $dbFlag ./... > "$TMPDIR/vuln.txt" 2>&1 || rc=$?
+      govulncheck $dbFlag ${tagsFlag} ./... > "$TMPDIR/vuln.txt" 2>&1 || rc=$?
 
       if ! grep -qE "Your code is affected by|^No vulnerabilities found\.$" "$TMPDIR/vuln.txt"; then
         echo "== ${name}: govulncheck COULD NOT ANALYSE =="
@@ -675,6 +680,8 @@ let
       vuln = mkGoVulnCheck pkgs {
         inherit name src goToolchain vulnDb;
         strict = vulnStrict;
+        cgo = libc == "musl";
+        tags = [ "netgo" "osusergo" ] ++ tags;
       };
     };
   in

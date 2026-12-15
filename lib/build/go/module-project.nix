@@ -264,6 +264,7 @@ let
         inherit src vendor;
         vulnDb = effectiveVulnDb;
         strict = true;
+        cgo = toString (defaultPackage.CGO_ENABLED or 0) == "1";
       };
 
       image =

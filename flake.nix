@@ -729,6 +729,12 @@ EOF2
               tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
               goToolchain = goToolchainFor system;
             };
+          go-vuln-check-cgo =
+            import ./lib/build/go/tests/vuln-check-cgo-test.nix {
+              inherit pkgs;
+              tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
+              goToolchain = goToolchainFor system;
+            };
 
           # The SPA peer: proves the port rule applied, the assets sit at the
           # interface path, no libc came back in through the binary's package,

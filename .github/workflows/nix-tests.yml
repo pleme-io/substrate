@@ -372,6 +372,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-serves'
       - name: checks.go-minimal-image-forbidden (lib/build/go/minimal-image-check.nix — forbidden entries match whole path components)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-forbidden'
+      - name: checks.go-vuln-check-cgo (lib/build/go/hardened-image.nix — mkGoVulnCheck runs with the binaries' CGO_ENABLED, tags and the pinned offline database)
+        run: nix build --no-link -L '.#checks.x86_64-linux.go-vuln-check-cgo'
 
       - name: checks.go-hardened-image (lib/build/go — PIE, stripped, non-root, serves)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-hardened-image'

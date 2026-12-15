@@ -73,6 +73,7 @@ let
     { what = "a lowered gate reaches checks and the system argument"; ok = loweredTool.checks ? gate-catalog && lib.hasInfix "LOWERED-CATALOG-${system}" loweredTool.checks.gate-catalog.drvAttrs.buildCommand; }
     { what = "a gate the lock leaves null is not lowered"; ok = !((toolWith { gateLowerings = { mutation = "true"; }; }).checks ? gate-mutation); }
     { what = "a set catalog gate without a lowering is refused"; ok = !unloweredCatalog.success; }
+    { what = "the vuln gate runs with the binaries' CGO_ENABLED and their C compiler"; ok = lib.hasInfix "export CGO_ENABLED=${toString tool.packages.default.CGO_ENABLED}" tool.checks.vuln.drvAttrs.buildCommand && (toString tool.packages.default.CGO_ENABLED != "1" || lib.any (i: i.isGNU or false || i.isClang or false) tool.checks.vuln.nativeBuildInputs); }
     { what = "no integration, no integration check"; ok = !(itestNone.checks ? integration) && !(tool.checks ? integration); }
     { what = "an integration suite is a check"; ok = itest.checks ? integration && itest.checks.integration.name == "itest-integration"; }
     { what = "the integration tags and dir reach go test"; ok = lib.hasInfix "go test -tags integration -count=1 -v  ./itest/..." itestScript; }
@@ -100,7 +101,7 @@ pkgs.runCommand "go-module-project-test"
       tool.packages.hello
       tool.packages.bye
       loweredTool.checks.gate-catalog
-    ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image itest.checks.integration itest.checks.project ];
+    ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image itest.checks.integration itest.checks.project tool.checks.vuln ];
   }
   ''
     fail() { echo "go-module-project: $1"; exit 1; }
