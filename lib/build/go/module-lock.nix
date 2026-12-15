@@ -72,7 +72,7 @@ let
         if ks != [ ] then ks else check at r)
       v);
 
-  fieldProblems = l:
+  fieldProblems = lowered: l:
     let
       binaryNames = if isList l.binaries then map (b: b.name or null) l.binaries else [ ];
       skipped = if isList l.skips then map (s: s.gate or null) l.skips else [ ];
@@ -116,7 +116,7 @@ let
       else
         map (k: "gates.${k} must be true or false, got ${show g.${k}}") (filter (k: !isBool g.${k}) boolGates)
         ++ map (k: "gates.${k} must be null or a relative path, got ${show g.${k}}") (filter (k: !(g.${k} == null || relPath g.${k})) pathGates)
-        ++ map (k: "gates.${k} is set to ${show g.${k}}, and this engine has no lowering for it yet; set it null, or skip it with a reason") (filter (k: g.${k} != null && !(elem k skipped)) unlowered))
+        ++ map (k: "gates.${k} is set to ${show g.${k}}, and this engine has no lowering for it yet; set it null, or skip it with a reason") (filter (k: g.${k} != null && !(elem k skipped) && !(elem k lowered)) unlowered))
     ++ (if l.image == null then [ ]
       else
         let ks = keyProblems "image" imageKeys l.image; in
@@ -129,22 +129,32 @@ let
       ++ lib.optional (!str r.why) "${at}.why must give the reason the gate is skipped") l.skips
     ++ lib.optionals (isList l.skips) (dupes "skips" "gate" l.skips);
 
-  problems = l:
-    let ks = keyProblems "the top level" topKeys l; in
-    if !isAttrs l || lib.any (k: !(l ? ${k})) topKeys then ks else ks ++ fieldProblems l;
+  problemsWith = lowered: l:
+    let
+      ks = keyProblems "the top level" topKeys l;
+      bad = lib.filter (k: !(elem k pathGates)) lowered;
+    in
+    map (k: "${k} is lowered by the caller, and only the path gates ${lib.concatStringsSep ", " pathGates} take a lowering") bad
+    ++ (if !isAttrs l || lib.any (k: !(l ? ${k})) topKeys then ks else ks ++ fieldProblems lowered l);
 
-  check = l:
-    let ps = problems l; in
+  problems = problemsWith [ ];
+
+  check = l: checkWith [ ] l;
+
+  checkWith = lowered: l:
+    let ps = problemsWith lowered l; in
     if ps == [ ] then l
     else throw "${where}: ${toString (length ps)} problem(s):\n${lib.concatMapStringsSep "\n" (p: "  - ${p}") ps}";
 
-  read = { src, lockFile ? "module.lock.json" }:
+  read = { src, lockFile ? "module.lock.json", lowered ? [ ] }:
     let path = src + "/${lockFile}"; in
     if !builtins.pathExists path then
       throw "${where}: ${toString src} has no ${lockFile}; evaluate the module spec to write it, and commit it"
-    else check (builtins.fromJSON (builtins.readFile path));
+    else checkWith lowered (builtins.fromJSON (builtins.readFile path));
 
-  gateStates = l:
+  gateStates = gateStatesWith [ ];
+
+  gateStatesWith = lowered: l:
     let
       skip = lib.listToAttrs (map (s: lib.nameValuePair s.gate s.why) l.skips);
       g = l.gates;
@@ -161,22 +171,25 @@ let
         vuln = g.vuln;
         lint = g.lint != null;
         catalog = false;
-      };
+      } // lib.genAttrs lowered (k: g.${k} != null && (k != "coverage_ratchet" || testOn));
+      checkOf = k: if elem k lowered then "gate-${k}" else gateCheck.${k};
       config = k: if elem k engineGates then null else g.${k};
     in
     map
       (k:
         if skip ? ${k} then { gate = k; state = "skipped"; why = skip.${k}; check = null; config = config k; }
-        else if wanted.${k} then { gate = k; state = "on"; why = null; check = gateCheck.${k}; config = config k; }
+        else if wanted.${k} then { gate = k; state = "on"; why = null; check = checkOf k; config = config k; }
         else { gate = k; state = "off"; why = null; check = null; config = config k; })
       gateOrder;
 
-  on = l: lib.listToAttrs (map (s: lib.nameValuePair s.gate (s.state == "on")) (gateStates l));
+  on = onWith [ ];
+  onWith = lowered: l: lib.listToAttrs (map (s: lib.nameValuePair s.gate (s.state == "on")) (gateStatesWith lowered l));
 
-  report = l: {
+  report = reportWith [ ];
+  reportWith = lowered: l: {
     inherit schema;
     inherit (l) name module version kind go;
-    gates = gateStates l;
+    gates = gateStatesWith lowered l;
     binaries = map (b: b.name) l.binaries;
     generate = map (r: { inherit (r) name out; check = "generated-${r.name}-fresh"; }) l.generate;
     checks = map (r: { inherit (r) name stage; }) l.checks;
@@ -184,5 +197,5 @@ let
   };
 in
 {
-  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds libraryKinds requiresFilter problems check read gateStates on report;
+  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds libraryKinds requiresFilter pathGates problems problemsWith check checkWith read gateStates gateStatesWith on onWith report reportWith;
 }

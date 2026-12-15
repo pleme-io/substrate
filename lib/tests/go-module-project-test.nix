@@ -20,6 +20,14 @@ let
   lockProblems = over: engine.moduleLock.problems (baseLock // over);
   binaryRow = [ { name = "x"; path = "./cmd/x"; } ];
 
+  withMutation = baseLock // { gates = baseLock.gates // { mutation = "mutations"; coverage_ratchet = "ledger/coverage.baseline"; }; };
+  loweredProblems = lowered: l: engine.moduleLock.problemsWith lowered l;
+  loweredStates = engine.moduleLock.gateStatesWith [ "mutation" ] withMutation;
+  stateOf = g: lib.findFirst (st: st.gate == g) null loweredStates;
+  loweredOf = gateLowerings: engine.projectFor { inherit system vulnDb gateLowerings; src = fixtures + "/lowered"; };
+  loweredTool = loweredOf (sys: { catalog = "echo LOWERED-CATALOG-${sys}"; });
+  unloweredCatalog = builtins.tryEval (loweredOf { }).checks.project.drvPath;
+
   refused = builtins.tryEval (projectOf "unknown-key").packages.default.drvPath;
   isLinux = lib.hasSuffix "linux" system;
 
@@ -48,6 +56,13 @@ let
     { what = "binaryArgs never rename the binary"; ok = versioned.packages.hello.drvAttrs.pname == "hello"; }
     { what = "imageArgs reach the image"; ok = !isLinux || labelled.packages.image-hello-image.drvPath != tool.packages.image-hello-image.drvPath; }
     { what = "the private lock app is an app"; ok = tool.apps.go-private-lock.type == "app"; }
+    { what = "an unlowered path gate is refused"; ok = lib.any (lib.hasInfix "gates.mutation is set") (loweredProblems [ ] withMutation); }
+    { what = "a caller lowering accepts the path gate"; ok = loweredProblems [ "mutation" ] withMutation == [ ]; }
+    { what = "a bool gate cannot be lowered by the caller"; ok = lib.any (lib.hasInfix "test is lowered by the caller") (loweredProblems [ "test" "mutation" ] withMutation); }
+    { what = "a lowered gate is on with its own check"; ok = (stateOf "mutation").state == "on" && (stateOf "mutation").check == "gate-mutation"; }
+    { what = "a lowered gate reaches checks and the system argument"; ok = loweredTool.checks ? gate-catalog && lib.hasInfix "LOWERED-CATALOG-${system}" loweredTool.checks.gate-catalog.drvAttrs.buildCommand; }
+    { what = "a gate the lock leaves null is not lowered"; ok = !((toolWith { gateLowerings = { mutation = "true"; }; }).checks ? gate-mutation); }
+    { what = "a set catalog gate without a lowering is refused"; ok = !unloweredCatalog.success; }
   ];
   badFacts = builtins.filter (f: !f.ok) evalFacts;
 in
@@ -63,6 +78,7 @@ pkgs.runCommand "go-module-project-test"
       tool.packages.default
       tool.packages.hello
       tool.packages.bye
+      loweredTool.checks.gate-catalog
     ] ++ lib.optionals isLinux [ tool.packages.image-hello-image tool.checks.image-hello-image ];
   }
   ''

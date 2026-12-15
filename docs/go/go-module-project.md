@@ -39,6 +39,7 @@ outputs = { substrate, ... }: substrate.lib.goModule.project { src = ./.; };
 | `privateModules` | `{ }` | private-module settings (`docs/go/private-modules.md`) for the vendor tree, every binary, the library check and the image; `apps.go-private-lock` writes the lock |
 | `binaryArgs` | `{ }` | extra `mkGoTool` arguments for every binary (`versionLdflags`, `extraAttrs`, `description`); name, source, version and vendor hash stay the lock's |
 | `imageArgs` | `{ }` | extra `mkHardenedGoImage` arguments (`labels`, `versionPath`, `ports`, `env`); name and source stay the lock's |
+| `gateLowerings` | `{ }` | path gates the caller lowers: `{ <gate> = "<command>"; }` or a function of the system; each runs as `checks.gate-<gate>` in the module's work tree; a lowered `coverage_ratchet` replaces the engine's floor check; only path gates take a lowering |
 
 `substrate.lib.goModule.projectFor { system; src; ... }` returns one system's
 outputs plus `lock` and `report`, for tests and composition.

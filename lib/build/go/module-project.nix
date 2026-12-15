@@ -41,10 +41,13 @@ let
       privateModules ? { },
       binaryArgs ? { },
       imageArgs ? { },
+      gateLowerings ? { },
     }:
     let
-      lock = moduleLock.read { inherit src lockFile; };
-      on = moduleLock.on lock;
+      lowerings = if lib.isFunction gateLowerings then gateLowerings system else gateLowerings;
+      lowered = builtins.attrNames lowerings;
+      lock = moduleLock.read { inherit src lockFile lowered; };
+      on = moduleLock.onWith lowered lock;
       tools = import nixpkgs { inherit system; };
       go =
         if goToolchain != null then goToolchain
@@ -204,6 +207,12 @@ let
       vet = step "vet" { script = "go vet ./...\n"; };
 
       coverage = lock.gates.coverage_ratchet;
+      ownCoverage = on.coverage_ratchet && !(lib.elem "coverage_ratchet" lowered);
+      loweredChecks = lib.listToAttrs (map (k: lib.nameValuePair "gate-${k}" (step "gate-${k}" {
+        cgo = on.race;
+        script = "${lowerings.${k}}\n";
+      })) (lib.filter (k: on.${k}) lowered));
+
       test = step "test" {
         cgo = on.race;
         script = ''
@@ -211,8 +220,8 @@ let
             echo "${lock.name}: gates.test is on and the module has no _test.go file; a test gate over no tests decides nothing"
             exit 1
           fi
-          go test ./... -shuffle=on -count=1 ${lib.optionalString on.race "-race"} ${lib.optionalString on.coverage_ratchet "-covermode=atomic -coverprofile=$TMPDIR/cover.out"}
-        '' + lib.optionalString on.coverage_ratchet ''
+          go test ./... -shuffle=on -count=1 ${lib.optionalString on.race "-race"} ${lib.optionalString ownCoverage "-covermode=atomic -coverprofile=$TMPDIR/cover.out"}
+        '' + lib.optionalString ownCoverage ''
           total=$(go tool cover -func=$TMPDIR/cover.out | sed -n 's/^total:.*[[:space:]]\([0-9.]*\)%$/\1/p')
           floor=$(tr -d '[:space:]%' < ${lib.escapeShellArg coverage})
           echo "coverage $total% against the ratchet ${coverage} ($floor%)"
@@ -267,10 +276,11 @@ let
         // lib.optionalAttrs on.vet { inherit vet; }
         // lib.optionalAttrs on.test { inherit test; }
         // lib.optionalAttrs on.lint { inherit lint; }
-        // lib.optionalAttrs on.vuln { inherit vuln; };
+        // lib.optionalAttrs on.vuln { inherit vuln; }
+        // loweredChecks;
       premerge = disjoint "check" (gateChecks // generatedFresh // imageChecks) (rowsAt [ "push" "ci" ]);
 
-      report = moduleLock.report lock;
+      report = moduleLock.reportWith lowered lock;
       reportFile = tools.writeText "${lock.name}-project-report.json" (builtins.toJSON report);
 
       packages = disjoint "package"
