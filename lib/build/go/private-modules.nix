@@ -10,7 +10,10 @@ let
     patterns = [ "github.com/pleme-io/*" ];
     lockFile = "go.private.lock.json";
     fetchSource = null;
+    transport = "github";
   };
+
+  transports = [ "github" "ssh" ];
 
   settings = cfg:
     let
@@ -22,7 +25,8 @@ let
         ++ lib.optional (!isBool s.enable) "privateModules.enable must be true or false"
         ++ lib.optional (!(isList s.patterns && s.patterns != [ ] && lib.all (p: isString p && p != "") s.patterns)) "privateModules.patterns must be a non-empty list of GOPRIVATE-style globs"
         ++ lib.optional (!(isString s.lockFile && s.lockFile != "")) "privateModules.lockFile must be a non-empty relative path"
-        ++ lib.optional (!(s.fetchSource == null || isFunction s.fetchSource)) "privateModules.fetchSource must be null or a function";
+        ++ lib.optional (!(s.fetchSource == null || isFunction s.fetchSource)) "privateModules.fetchSource must be null or a function"
+        ++ lib.optional (!(lib.elem s.transport transports)) "privateModules.transport must be one of ${lib.concatStringsSep ", " transports}, got ${toJSON s.transport}";
     in
     if problems == [ ] then s
     else throw "${where}: ${lib.concatStringsSep "; " problems}";
@@ -100,21 +104,33 @@ let
       then throw "${where}: ${path} is not a schema ${toString schema} lock; regenerate it with `nix run .#go-private-lock`"
       else l;
 
-  lock = { root, modRoot ? ".", patterns }:
+  lockSource = transport: module: version:
+    let c = coordinates module; r = ref module version;
+    in
+    if transport == "github" then { type = "github"; inherit (c) owner repo; ref = r; }
+    else if pseudoRev version != null then
+      throw "${where}: ${module}@${version} is a pseudo-version; the ssh transport fetches by tag only, so tag the commit and require the tag"
+    else { type = "git"; url = "ssh://git@github.com/${c.owner}/${c.repo}"; ref = "refs/tags/${r}"; };
+
+  lockedSource = transport: c: tree:
+    if transport == "github" then { type = "github"; inherit (c) owner repo; inherit (tree) rev narHash; }
+    else { type = "git"; url = "ssh://git@github.com/${c.owner}/${c.repo}"; inherit (tree) rev narHash; };
+
+  lock = { root, modRoot ? ".", patterns, transport ? "github" }:
     {
       inherit schema;
       modules = lib.mapAttrs
         (_: r:
           let
             c = coordinates r.module;
-            tree = builtins.fetchTree { type = "github"; inherit (c) owner repo; ref = ref r.module r.version; };
+            tree = builtins.fetchTree (lockSource transport r.module r.version);
             dir =
               if c.sub == "" then ""
               else if c.sub != c.majorBase && !(pathExists "${tree}/${c.sub}/go.mod") then c.majorBase
               else c.sub;
           in
           {
-            source = { type = "github"; inherit (c) owner repo; inherit (tree) rev narHash; };
+            source = lockedSource transport c tree;
             inherit dir;
             inherit (tree) lastModified;
           })
@@ -210,6 +226,7 @@ let
               inherit root;
               modRoot = builtins.fromJSON '''${toJSON modRoot}''';
               patterns = builtins.fromJSON '''${toJSON s.patterns}''';
+              transport = builtins.fromJSON '''${toJSON s.transport}''';
             }
           '';
           out = lib.optionalString (modRoot != "." && modRoot != "") "${modRoot}/" + s.lockFile;
@@ -226,5 +243,5 @@ let
     { inherit helper moduleDrv proxy apply lockApp; };
 in
 {
-  inherit defaults settings matches goSum required coordinates ref pseudoRev lock plan readLock build toExtension schema;
+  inherit defaults transports lockSource lockedSource settings matches goSum required coordinates ref pseudoRev lock plan readLock build toExtension schema;
 }

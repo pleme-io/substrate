@@ -38,6 +38,9 @@ let
       goToolchain ? null,
       tataraScript ? tataraScriptFor system,
       extraDevPackages ? [ ],
+      privateModules ? { },
+      binaryArgs ? { },
+      imageArgs ? { },
     }:
     let
       lock = moduleLock.read { inherit src lockFile; };
@@ -52,13 +55,16 @@ let
       vendorHash = lock.vendor_hash;
       pkgPath = p: lib.removePrefix "./" p;
 
+      privateApply = import ./private-modules-apply.nix pkgs { inherit src privateModules; };
+      privateAttrs = removeAttrs (privateApply { inherit vendorHash; }) [ "vendorHash" "passthru" ];
+
       vendor =
         if vendorHash == null then null
-        else (pkgs.buildGoModule {
+        else (pkgs.buildGoModule (privateApply {
           pname = lock.name;
           inherit (lock) version;
           inherit src vendorHash;
-        }).goModules;
+        })).goModules;
 
       golangci-lint = tools.golangci-lint.override {
         buildGo126Module = tools.buildGo126Module.override { inherit go; };
@@ -93,19 +99,20 @@ let
           (throw "${where}: program `${program}` is neither a ./ package path nor an attribute of nixpkgs")
           tools);
 
-      binPackage = pname: paths: goTool.mkGoTool pkgs {
-        inherit pname src vendorHash;
+      binPackage = pname: paths: goTool.mkGoTool pkgs ({
+        description = "${lock.module} ${pname}";
+      } // binaryArgs // {
+        inherit pname src vendorHash privateModules;
         inherit (lock) version;
         subPackages = map pkgPath paths;
-        description = "${lock.module} ${pname}";
-      };
+      });
 
       defaultPackage =
-        if lock.kind == "library" then
+        if lib.elem lock.kind moduleLock.libraryKinds then
           goLibraryCheck.mkGoLibraryCheck pkgs {
             pname = lock.name;
             inherit (lock) version;
-            inherit src vendorHash;
+            inherit src vendorHash privateModules;
             doCheck = on.test;
             description = "${lock.module} build check";
           }
@@ -236,16 +243,18 @@ let
         else
           let
             bin = lib.findFirst (b: b.name == lock.image.binary) null lock.binaries;
-            img = (import ./hardened-image.nix { goToolchain = go; }).mkHardenedGoImage pkgs {
+            img = (import ./hardened-image.nix { goToolchain = go; }).mkHardenedGoImage pkgs ({
+              tag = lock.version;
+              doCheck = false;
+              vulnGate = false;
+            } // imageArgs // {
               inherit (lock.image) name;
+              extraAttrs = (imageArgs.extraAttrs or { }) // privateAttrs;
               binName = bin.name;
               inherit src vendorHash tataraScript;
               inherit (lock) version;
               subPackages = [ (pkgPath bin.path) ];
-              tag = lock.version;
-              doCheck = false;
-              vulnGate = false;
-            };
+            });
           in
           { inherit img; };
 
@@ -274,6 +283,7 @@ let
     in
     {
       inherit lock report packages checks;
+      apps.go-private-lock = import ./private-modules-lock-app.nix tools { inherit privateModules; };
       postMerge = rowsAt [ "post_merge" ];
       release = rowsAt [ "release" ];
       devShells.default = goDevenv.mkGoDevShell pkgs {
@@ -290,6 +300,7 @@ let
       packages = pick "packages";
       checks = pick "checks";
       devShells = pick "devShells";
+      apps = pick "apps";
       postMerge = pick "postMerge";
       release = pick "release";
     };

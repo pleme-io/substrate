@@ -36,6 +36,9 @@ outputs = { substrate, ... }: substrate.lib.goModule.project { src = ./.; };
 | `goToolchain` | `substrate.goToolchains.<system>.stable` | the compiler every gate uses |
 | `systems` | the four fleet systems | |
 | `extraDevPackages` | `[ ]` | added to `devShells.default` |
+| `privateModules` | `{ }` | private-module settings (`docs/go/private-modules.md`) for the vendor tree, every binary, the library check and the image; `apps.go-private-lock` writes the lock |
+| `binaryArgs` | `{ }` | extra `mkGoTool` arguments for every binary (`versionLdflags`, `extraAttrs`, `description`); name, source, version and vendor hash stay the lock's |
+| `imageArgs` | `{ }` | extra `mkHardenedGoImage` arguments (`labels`, `versionPath`, `ports`, `env`); name and source stay the lock's |
 
 `substrate.lib.goModule.projectFor { system; src; ... }` returns one system's
 outputs plus `lock` and `report`, for tests and composition.
@@ -53,7 +56,7 @@ keys the schema allows. All problems are listed at once.
 | `name` | `[a-z0-9][a-z0-9._-]*` | derivation names |
 | `module`, `go` | path, `1.N.P` | `checks.lock-fresh` against `go.mod` |
 | `version` | semver, no `v` | package versions, image tag |
-| `kind` | `library` \| `tool` \| `service` | `packages.default`: the library build check with tests, or all binaries |
+| `kind` | `library` \| `package` \| `tool` \| `cli` \| `action` \| `service` | `packages.default`: the build check with tests for `library` and `package` (no binaries allowed), or all binaries for the rest (at least one required) |
 | `vendor_hash` | SRI or `null` | the vendor FOD; `null` exactly when `needs` is empty |
 | `needs[]` | `{module, version}` | `checks.lock-fresh` against `go.mod` requires |
 | `binaries[]` | `{name, path: ./...}` | `packages.<name>`; `tool`/`service` need one |

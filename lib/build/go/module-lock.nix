@@ -24,7 +24,8 @@ let
   unlowered = [ "mutation" "reuse_ratchet" "catalog" ];
   engineGates = [ "lock-fresh" "form" "vet" ];
   gateOrder = engineGates ++ gateKeys;
-  kinds = [ "library" "tool" "service" ];
+  kinds = [ "library" "package" "tool" "cli" "action" "service" ];
+  libraryKinds = [ "library" "package" ];
   stages = [ "push" "ci" "post_merge" "release" ];
   reservedChecks = [ "lock-fresh" "form" "vet" "test" "lint" "vuln" "project" ];
   reservedPackages = [ "default" "project-report" ];
@@ -95,7 +96,8 @@ let
       ++ lib.optional (!(isString r.path && lib.hasPrefix "./" r.path && relPath (lib.removePrefix "./" r.path))) "${at}.path must be a ./-relative package path, got ${show r.path}"
       ++ lib.optional (elem r.name reservedPackages || prefixed [ "image-" "generated-" ] r.name) "${at}.name ${show r.name} is an engine output name") l.binaries
     ++ lib.optionals (isList l.binaries) (dupes "binaries" "name" l.binaries)
-    ++ lib.optional (elem l.kind [ "tool" "service" ] && l.binaries == [ ]) "`kind` ${show l.kind} declares no `binaries`"
+    ++ lib.optional (elem l.kind kinds && !(elem l.kind libraryKinds) && l.binaries == [ ]) "`kind` ${show l.kind} declares no `binaries`"
+    ++ lib.optional (elem l.kind libraryKinds && isList l.binaries && l.binaries != [ ]) "`kind` ${show l.kind} is importable code and declares no `binaries`, got ${toString (length l.binaries)}"
     ++ rowsProblems "generate" (at: r:
       lib.optional (!ident r.name) "${at}.name must match [a-z0-9][a-z0-9._-]*, got ${show r.name}"
       ++ lib.optional (!relPath r.out) "${at}.out must be a relative path inside the module, got ${show r.out}"
@@ -181,5 +183,5 @@ let
   };
 in
 {
-  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds problems check read gateStates on report;
+  inherit schema topKeys rowKeys gateKeys gateOrder unlowered stages kinds libraryKinds problems check read gateStates on report;
 }

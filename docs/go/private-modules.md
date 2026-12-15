@@ -76,6 +76,7 @@ wrappers, `mkGoLibraryCheck`, `mkGoGrpcService`, `mkGoServiceImage`,
 | `patterns` | `[ "github.com/pleme-io/*" ]` | GOPRIVATE-style globs, matched by path-element prefix |
 | `lockFile` | `"go.private.lock.json"` | relative to the module root |
 | `fetchSource` | `null` | a function `{ module, version, entry, … } -> path` that replaces `fetchTree` |
+| `transport` | `"github"` | `"github"` locks a GitHub tarball (needs a token that reads the repo); `"ssh"` locks a git checkout over `ssh://git@github.com/<owner>/<repo>` by tag, for hosts whose token cannot read the owner; a pseudo-version is refused under `ssh` |
 
 <details><summary>Rules the module zip follows</summary>
 

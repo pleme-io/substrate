@@ -58,6 +58,14 @@ let
     { what = "a +incompatible tag drops the suffix"; ok = pm.ref "github.com/pleme-io/x" "v3.0.0+incompatible" == "v3.0.0"; }
     { what = "a non-github module is refused"; ok = throws (pm.coordinates "gitlab.com/a/b"); }
     { what = "an unknown privateModules key is refused"; ok = throws (pm.settings { lockfile = "x"; }); }
+    { what = "the default transport is github"; ok = (pm.settings { }).transport == "github"; }
+    { what = "the ssh transport is accepted"; ok = (pm.settings { transport = "ssh"; }).transport == "ssh"; }
+    { what = "an unknown transport is refused"; ok = throws (pm.settings { transport = "ftp"; }); }
+    { what = "the github transport locks a github source"; ok = pm.lockSource "github" "github.com/acme/x" "v1.2.0" == { type = "github"; owner = "acme"; repo = "x"; ref = "v1.2.0"; }; }
+    { what = "the ssh transport locks a git source on the tag"; ok = pm.lockSource "ssh" "github.com/acme/x" "v1.2.0" == { type = "git"; url = "ssh://git@github.com/acme/x"; ref = "refs/tags/v1.2.0"; }; }
+    { what = "the ssh transport keeps a nested module's tag prefix"; ok = (pm.lockSource "ssh" "github.com/acme/x/sub" "v0.1.0").ref == "refs/tags/sub/v0.1.0"; }
+    { what = "the ssh transport refuses a pseudo-version"; ok = throws (pm.lockSource "ssh" "github.com/acme/x" version); }
+    { what = "the ssh transport pins the fetched rev and hash"; ok = pm.lockedSource "ssh" (pm.coordinates "github.com/acme/x") { rev = "r"; narHash = "h"; } == { type = "git"; url = "ssh://git@github.com/acme/x"; rev = "r"; narHash = "h"; }; }
     { what = "an empty pattern list is refused"; ok = throws (pm.settings { patterns = [ ]; }); }
     { what = "the plan pins the fixture module with both go.sum hashes"; ok = secret.module == "example.invalid/acme/secret" && secret.version == version && secret.zipH1 != null && secret.modH1 != null; }
     { what = "go.sum rows outside the patterns are not planned"; ok = noLock.modules == [ ]; }

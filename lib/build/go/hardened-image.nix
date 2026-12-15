@@ -608,6 +608,7 @@ let
     # so a consumer that wants the check must supply it.
     tataraScript ? null,
     binName ? name,
+    extraAttrs ? {},
   }:
   let
     lib = pkgs.lib;
@@ -615,7 +616,7 @@ let
 
     binary = mkHardenedGoBinary pkgs {
       inherit name src version vendorHash subPackages libc pie tags
-              ldflagsExtra versionPath doCheck goToolchain goFloor;
+              ldflagsExtra versionPath doCheck goToolchain goFloor extraAttrs;
     };
 
     # cacert plus the passwd/group stubs. The stubs are what let a runtime

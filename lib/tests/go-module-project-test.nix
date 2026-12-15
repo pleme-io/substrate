@@ -10,6 +10,16 @@ let
   failing = projectOf "failing-test";
   stale = projectOf "stale-generated";
 
+  toolSrc = fixtures + "/tool";
+  toolWith = extra: engine.projectFor ({ inherit system vulnDb; src = toolSrc; } // extra);
+  privateOff = toolWith { privateModules = { enable = false; }; };
+  versioned = toolWith { binaryArgs = { versionLdflags = { "main.version" = "fixture"; }; }; };
+  labelled = toolWith { imageArgs = { labels = { "org.example.fixture" = "yes"; }; }; };
+  badPrivate = builtins.tryEval (toolWith { privateModules = { lockfile = "x"; }; }).packages.default.drvPath;
+  baseLock = builtins.fromJSON (builtins.readFile (toolSrc + "/module.lock.json"));
+  lockProblems = over: engine.moduleLock.problems (baseLock // over);
+  binaryRow = [ { name = "x"; path = "./cmd/x"; } ];
+
   refused = builtins.tryEval (projectOf "unknown-key").packages.default.drvPath;
   isLinux = lib.hasSuffix "linux" system;
 
@@ -26,6 +36,18 @@ let
     { what = "the tool has one package per binary"; ok = tool.packages ? hello && tool.packages ? bye; }
     { what = "the tool's image is a Linux package only"; ok = (tool.packages ? image-hello-image) == isLinux; }
     { what = "the stale fixture's test gate is off"; ok = !(stale.checks ? test); }
+    { what = "every kind is a schema kind"; ok = engine.moduleLock.kinds == [ "library" "package" "tool" "cli" "action" "service" ]; }
+    { what = "a cli with no binaries is refused"; ok = lib.any (lib.hasInfix "declares no `binaries`") (lockProblems { kind = "cli"; binaries = [ ]; image = null; }); }
+    { what = "an action with no binaries is refused"; ok = lib.any (lib.hasInfix "declares no `binaries`") (lockProblems { kind = "action"; binaries = [ ]; image = null; }); }
+    { what = "a package with binaries is refused"; ok = lib.any (lib.hasInfix "is importable code") (lockProblems { kind = "package"; binaries = binaryRow; image = null; }); }
+    { what = "a library with binaries is refused"; ok = lib.any (lib.hasInfix "is importable code") (lockProblems { kind = "library"; binaries = binaryRow; image = null; }); }
+    { what = "a cli with binaries is accepted"; ok = lockProblems { kind = "cli"; binaries = binaryRow; image = null; } == [ ]; }
+    { what = "privateModules off renders the same tool"; ok = privateOff.packages.default.drvPath == tool.packages.default.drvPath; }
+    { what = "an unknown privateModules key is refused"; ok = !badPrivate.success; }
+    { what = "binaryArgs reach the binary's ldflags"; ok = lib.elem "-X main.version=fixture" versioned.packages.hello.drvAttrs.ldflags; }
+    { what = "binaryArgs never rename the binary"; ok = versioned.packages.hello.drvAttrs.pname == "hello"; }
+    { what = "imageArgs reach the image"; ok = !isLinux || labelled.packages.image-hello-image.drvPath != tool.packages.image-hello-image.drvPath; }
+    { what = "the private lock app is an app"; ok = tool.apps.go-private-lock.type == "app"; }
   ];
   badFacts = builtins.filter (f: !f.ok) evalFacts;
 in
