@@ -112,6 +112,19 @@ Key differences from `rust-tool-release`:
 - Native binary wrapped with runtime deps on PATH for local testing
 - No GitHub release artifacts -- images only
 
+### Third-party packages (`lib/packages/`)
+
+Upstream software not in substrate's nixpkgs pin, built from source at a pinned
+release. Each package's version, source hash, cargo hash and compiler pin live
+in its `<name>-pin.json`, so a bump is a data diff.
+
+| Package | Output | Proof |
+|---|---|---|
+| RustFS (S3 object store) | `packages.<system>.rustfs`, `overlays.packages` (`pkgs.rustfs`) | `checks.x86_64-linux.rustfs-smoke`: starts the server, makes a bucket, puts, gets, lists, refuses an absent key |
+
+A hardened image takes it as `contents = [ pkgs.rustfs ]` after applying
+`substrate.overlays.packages`, or `substrate.packages.<system>.rustfs` directly.
+
 ### Chart integration on kind (`lib/build/helm/kind-run.nix`)
 
 `mkKindRun { name; releases = [ { name; namespace ? "default"; chart; values ? [ ]; } ]; images ? [ ]; timeout ? "300s"; nodeImage ? ""; keep ? false; artifacts ? ""; }`

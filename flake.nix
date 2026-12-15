@@ -185,6 +185,9 @@
         pkgs = import nixpkgs { inherit system; };
       };
 
+    packagesOverlay = import ./lib/packages/overlay.nix { inherit fenix; };
+    packagesPkgsFor = system: import nixpkgs { inherit system; overlays = [ packagesOverlay ]; };
+
     kindRunFor = system: import ./lib/build/helm/kind-run.nix {
       pkgs = import nixpkgs { inherit system; };
       goToolchain = goToolchainFor system;
@@ -199,6 +202,7 @@
     goModuleEngine = import ./lib/build/go/module-project.nix {
       inherit nixpkgs goToolchainFor systems;
       tataraScriptFor = system: inputs.tatara-lisp.packages.${system}.tatara-script;
+      packageOverlays = [ packagesOverlay ];
     };
   in
     flake-parts.lib.mkFlake { inherit inputs; } {
@@ -274,6 +278,13 @@ EOF2
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
           go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };
           kind-run = (kindRunFor system).runner;
+        } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+          go-module-integration-stores = import ./lib/tests/go-module-integration-stores-test.nix { inherit pkgs system; engine = goModuleEngine; };
+          rustfs-smoke = import ./lib/packages/tests/rustfs-smoke.nix {
+            inherit pkgs;
+            inherit (packagesPkgsFor system) rustfs;
+          };
+        } // {
 
           # FORMATTERS — the registry's refusals plus one round trip per
           # language: the editor argv applied twice is a fixed point, and the
@@ -1238,6 +1249,7 @@ EOF2
 
         packages = eachSystem (system: {
           gen = genFor system;
+          rustfs = (packagesPkgsFor system).rustfs;
           kind-run = (kindRunFor system).runner;
           kind-run-fixture = kindRunFixture system { };
           kind-run-fixture-broken = kindRunFixture system { image = "kind-run-absent:0.0.0"; };
@@ -1409,6 +1421,7 @@ EOF2
         # Consumer flakes compose into their nixpkgs.overlays list.
         overlays = {
           crates-io-cdn = import ./lib/build/rust/crates-io-cdn-overlay.nix;
+          packages = packagesOverlay;
         };
 
         # Flake-parts module factory for monorepo consumers

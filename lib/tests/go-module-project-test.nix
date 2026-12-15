@@ -83,6 +83,7 @@ let
     { what = "several tags join with a comma"; ok = lib.hasInfix "-tags integration,stores " (itestWith (itestBase // { tags = [ "integration" "stores" ]; })).checks.integration.drvAttrs.buildCommand; }
     { what = "the integration env is exported"; ok = lib.hasInfix "export FIXTURE_MARK=env-reached" itestScript; }
     { what = "the integration pkgs are on PATH"; ok = lib.any (d: lib.getName d == "postgresql") itest.checks.integration.nativeBuildInputs && lib.any (d: lib.getName d == "nats-server") itest.checks.integration.nativeBuildInputs; }
+    { what = "the integration pkgs set carries substrate's packages"; ok = (builtins.length (itestWith (itestBase // { pkgs = p: [ p.rustfs ]; })).checks.integration.nativeBuildInputs) == 2; }
     { what = "an unknown integration key is refused"; ok = itestRefused (itestBase // { bogus = 1; }); }
     { what = "an integration dir outside the module is refused"; ok = itestRefused (itestBase // { dir = "./absent"; }) && itestRefused (itestBase // { dir = "../x"; }); }
     { what = "an empty tag list is refused"; ok = itestRefused (itestBase // { tags = [ ]; }); }

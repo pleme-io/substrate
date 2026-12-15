@@ -1,0 +1,13 @@
+{
+  "version": "1.0.7",
+  "owner": "rustfs",
+  "repo": "rustfs",
+  "rev": "03c8a1733d57a6ffc3095f63f765d396f5d04a3a",
+  "hash": "sha256-1EhpIpNsi/1yG3t5mjW4d3y7CiEzlMEHuubniM49N/I=",
+  "cargoHash": "sha256-NFA4sFA+NpH1Qx2U0x/ThRHg34oPYvM9IddOvoip8X4=",
+  "license": "asl20",
+  "rust": {
+    "channel": "1.100.1",
+    "sha256": "sha256-W3A3rtdDaQW5yOvFr5JVTfngRUCKKUqPCPIW/3aH0nM="
+  }
+}
