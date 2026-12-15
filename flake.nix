@@ -473,6 +473,13 @@ EOF2
           rust-test-seed-copy-refused = rustTestSeed.copyRefused;
           rust-test-seed-link-red = rustTestSeed.failingTestFails;
           rust-test-seed-link-build-script = rustTestSeed.linkBuildScript;
+          rust-test-seed-link-hashless-red = rustTestSeed.seedLinkHashless;
+          rust-test-per-crate = rustTestSeed.perCrate;
+          rust-test-per-crate-red = rustTestSeed.perCrateRed;
+          rust-test-per-crate-patched = rustTestSeed.perCratePatched;
+          rust-test-per-crate-build-script = rustTestSeed.perCrateGitBuildScript;
+          rust-test-graph-fresh = rustTestSeed.graphFresh;
+          rust-test-graph-stale-red = rustTestSeed.graphStale;
 
           # ── The "did the gate have anything to build?" gate ────────────
           # Policy consumed by `.github/workflows/cargo-ci.yml` via

@@ -83,6 +83,17 @@ Until it lands, the real-test leg for those consumers is the `cargo-test`
 job in `cargo-ci.yml` (`cargo test` inside the flake's devShell on the CI
 runner), which retires into `checks.tests` when the pending item closes.
 
+**Per-crate test checks, available now (2026-12-15).** A workspace that
+commits `Cargo.test.nix` (written by `nix run .#rust-test-graph`, the crate2nix
+graph with dev edges) gets one derivation per crate for its `rust-test-*`
+checks: every dependency is its own store output, and no check shares a
+`target/`. `rust-test-graph-fresh` goes red when `Cargo.lock` or a manifest
+moves without a regen. The seed checks stay the default for a workspace with
+no `Cargo.test.nix`; `graph = "generated"` is the explicit import-from-derivation
+opt-in (INV-4). Approved and deferred: gen emits the dev edges into a separate
+test spec, so the build spec keeps its invariants, this pending item closes, and
+a consumer can drop its committed `Cargo.test.nix`.
+
 **Opt-in runner, available now (2026-09-19): `tests.cargo = { … }`.**
 `lib/build/rust/workspace-tests.nix` runs `cargo test --frozen` over a vendor
 dir built from the workspace's own `Cargo.lock` — cargo, the real resolver,

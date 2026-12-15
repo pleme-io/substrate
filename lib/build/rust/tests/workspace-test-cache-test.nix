@@ -62,6 +62,19 @@ let
   unrelatedOnly = memberWith {
     patches = { inherit root; lockFile = widerLock; crates = { unrelated-missing = "x"; }; };
   };
+  ctRoot = ./fixtures/crate-tests;
+  ctPatchRoot = ./fixtures/crate-tests-patch;
+  ctMember = extra: cache.mkMemberTests pkgs ({
+    root = ctRoot;
+    name = "ct";
+    member = "ct-core";
+    env.CT_FLAVOUR = "check";
+  } // extra);
+  ctPlain = ctMember { };
+  ctPatches = { root = ctPatchRoot; lockFile = ctPatchRoot + "/cfg-if/Cargo.lock"; crates.cfg-if = "cfg-if"; };
+  ctPatched = ctMember { graph = ctPatchRoot + "/Cargo.test.nix"; patches = ctPatches; };
+  depNamed = n: c: lib.findFirst (d: d.crateName == n) null c.harness.dependencies;
+  refused = v: !(builtins.tryEval (builtins.deepSeq v v)).success;
 
 
   assertions = [
@@ -145,6 +158,63 @@ let
         && !((nativeOn darwinPkgs { }) ? LD_LIBRARY_PATH); }
     { label = "a declared LD_LIBRARY_PATH wins over the loader path";
       pred = (nativeOn linuxPkgs { env.LD_LIBRARY_PATH = "/declared"; }).LD_LIBRARY_PATH == "/declared"; }
+    { label = "a root with no committed test graph keeps the seed checks";
+      pred = cache.testModeOf { inherit root; } == "seed" && plain.testMode == "seed"; }
+    { label = "a root that commits Cargo.test.nix gets one derivation per crate by default";
+      pred = cache.testModeOf { root = ctRoot; } == "per-crate" && ctPlain.testMode == "per-crate"; }
+    { label = "a declared seed mode keeps the seed checks on a root with a committed test graph";
+      pred = cache.testModeOf { root = ctRoot; seedMode = "copy"; } == "seed"; }
+    { label = "a declared test mode wins over the committed test graph";
+      pred = cache.testModeOf { root = ctRoot; testMode = "seed"; } == "seed"
+        && cache.testModeOf { inherit root; testMode = "per-crate"; } == "per-crate"; }
+    { label = "a test mode that is neither per-crate nor seed is refused";
+      pred = refused (cache.testModeOf { inherit root; testMode = "shared"; }); }
+    { label = "mkMemberChecks over a root with a committed test graph builds no seed";
+      pred = let r = cache.mkMemberChecks pkgs { root = ctRoot; name = "ct"; };
+      in r.seed == null && lib.all (c: c.testMode == "per-crate") (lib.attrValues r.checks)
+        && lib.attrNames r.checks == [ "rust-test-ct-core" "rust-test-ct-devonly" "rust-test-ct-probe" "rust-test-ct-wasm" ]
+        && lib.attrNames r.graphChecks == [ "rust-test-graph-fresh" ]
+        && (cache.mkMemberChecks pkgs { inherit root; name = "fixture"; }).graphChecks == { }; }
+    { label = "a per-crate check on a root with no committed test graph is refused, naming the app that writes it";
+      pred = refused (memberWith { testMode = "per-crate"; }).drvPath; }
+    { label = "a patched per-crate check over the committed graph is refused, since the patch moves the graph";
+      pred = refused (ctMember { patches = ctPatches; }).drvPath; }
+    { label = "a test graph that is neither committed, generated nor a file is refused";
+      pred = refused (ctMember { graph = "cached"; }).drvPath; }
+    { label = "a per-crate check selects targets with --test only";
+      pred = refused (ctMember { testArgs = [ "--lib" ]; }).buildPhase
+        && lib.hasInfix "/tests/dev_deps" (builtins.unsafeDiscardStringContext (ctMember { testArgs = [ "--test" "dev_deps" ]; }).buildPhase); }
+    { label = "a per-crate check links its dependencies' store outputs, and shares no target directory";
+      pred = depNamed "ct-wasm" ctPlain != null && depNamed "cfg-if" ctPlain != null
+        && !(has "target" ctPlain.buildPhase); }
+    { label = "the check env reaches members and non-registry crates, never a registry crate, so the registry graph compiles once per lock";
+      pred = (depNamed "ct-wasm" ctPlain).CT_FLAVOUR or null == "check"
+        && ctPlain.harness.CT_FLAVOUR or null == "check"
+        && !((depNamed "cfg-if" ctPlain) ? CT_FLAVOUR); }
+    { label = "a member compiles from its own directory, so an edit to another member leaves its derivation alone";
+      pred = toString (depNamed "ct-wasm" ctPlain).src
+        == toString (lib.fileset.toSource { root = ctRoot; fileset = ctRoot + "/ct-wasm"; })
+        && (depNamed "ct-wasm" ctPlain).workspace_member or null == "ct-wasm"; }
+    { label = "a member compiles beside the sources its manifest declares, so a build script reading them finds them";
+      pred = let src = toString ctPlain.harness.src; in
+        cache.declaredSourcesOf ctRoot "ct-core" == [ "shared" ]
+        && builtins.pathExists "${src}/shared/seed.txt"
+        && builtins.pathExists "${src}/ct-core/build.rs"
+        && !(builtins.pathExists "${src}/ct-wasm"); }
+    { label = "a dev-dependency that depends back on the member links the member's own library, not the harness";
+      pred = (builtins.tryEval ctPlain.harness.drvPath).success
+        && depNamed "ct-probe" ctPlain != null
+        && lib.elem (lib.getLib ctPlain.harness.library).outPath (map (d: d.outPath) (depNamed "ct-probe" ctPlain).dependencies)
+        && has "--extern $CRATE_NAME=" ctPlain.harness.preBuild; }
+    { label = "a patched per-crate check compiles the patch, never the registry crate";
+      pred = toString (depNamed "cfg-if" ctPatched).src == "${ctPatchRoot}/cfg-if"
+        && lib.hasInfix "-rust-test-patched-" ctPatched.name; }
+    { label = "the workspace's test profile reaches every crate, a package override only its crate";
+      pred = cache.rustcFlagsFor ctRoot "ct-core" == [ "-C debug-assertions=off" ]
+        && cache.rustcFlagsFor ctRoot "ct-wasm" == [ "-C debug-assertions=off" "-C opt-level=1" ]
+        && cache.rustcFlagsFor ctRoot "cfg-if" == [ "-C debug-assertions=off" ]; }
+    { label = "the per-crate harness compiles with the crate's directory in the checked tree as CARGO_MANIFEST_DIR";
+      pred = has "export CARGO_MANIFEST_DIR=/nix/store/" ctPlain.harness.preBuild && lib.hasInfix "/ct-core\n" (builtins.unsafeDiscardStringContext ctPlain.harness.preBuild); }
     { label = "test arguments select the targets of the member's run";
       pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core --test dev_deps -- " patched.buildPhase; }
   ];

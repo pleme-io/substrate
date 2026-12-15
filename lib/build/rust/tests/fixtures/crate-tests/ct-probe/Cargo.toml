@@ -1,0 +1,8 @@
+[package]
+name = "ct-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ct-core = { path = "../ct-core", default-features = false }

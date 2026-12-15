@@ -193,6 +193,25 @@ let
     roots = lib.attrNames patches.crates;
   };
 
+  patchSetup = pkgs: patches:
+    let
+      patchNames = lib.attrNames patches.crates;
+      patchToml = pkgs.writeText "cargo-patch.toml" (''
+        [patch.crates-io]
+      '' + lib.concatStrings (lib.mapAttrsToList (n: d: ''
+        ${n} = { path = "${patches.root}/${d}" }
+      '') patches.crates));
+      patchGuard = n: ''
+        id=$(cargo pkgid --frozen ${n})
+        case "$id" in path+file://*) ;; *) echo "${n} resolved to $id, not to the patch ${patches.root}/${patches.crates.${n}}: its version does not meet the workspace's requirement" >&2; exit 1 ;; esac
+      '';
+    in
+    lib.optionalString (patches != null) ''
+      cat ${patchToml} >> .cargo/config.toml
+      cargo update --offline ${lib.concatMapStringsSep " " (n: "-p ${n}") patchNames}
+      ${lib.concatMapStrings patchGuard patchNames}
+    '';
+
   common = pkgs: { lockFile, extraLocks ? [ ], nativeBuildInputs ? [ ], buildInputs ? [ ], vendorDir ? null }:
     let
       missing = missingCrates lockFile extraLocks;
@@ -262,7 +281,30 @@ let
       '';
     });
 
-  mkMemberTests = pkgs: {
+  perCrate = import ./crate-tests.nix {
+    inherit lib;
+    base = { inherit writeSkeleton common loaderPath memberName membersOf allMemberNames closureOf sourcePaths patchSetup patchLocks lockPackages rootManifest manifestOf normalize; };
+  };
+
+  testModeOf = { root, testMode ? null, seedMode ? null, graph ? null }:
+    if testMode != null then
+      (if lib.elem testMode [ "per-crate" "seed" ] then testMode
+      else throw "substrate/rust-tests: testMode is \"per-crate\" (one derivation per crate, from the workspace's test graph) or \"seed\" (cargo over a shared seed target); got \"${toString testMode}\"")
+    else if seedMode != null then "seed"
+    else if graph != null || perCrate.hasCommittedGraph root then "per-crate"
+    else "seed";
+
+  mkMemberTests = pkgs: args@{ root, testMode ? null, seedMode ? null, graph ? null, seed ? null, ... }:
+    let
+      mode = testModeOf { inherit root testMode seedMode graph; };
+      shared = builtins.removeAttrs args [ "testMode" "seedMode" "graph" "seed" ];
+    in
+    if mode == "per-crate"
+    then perCrate.mkCrateTests pkgs (shared // lib.optionalAttrs (graph != null) { inherit graph; })
+    else if seed == null then throw "substrate/rust-tests: a seed check needs the seed mkTestSeed builds"
+    else mkSeedTests pkgs (shared // { inherit seed; seedMode = if seedMode != null then seedMode else "link"; });
+
+  mkSeedTests = pkgs: {
     root,
     name,
     member,
@@ -315,22 +357,8 @@ let
         '';
       };
       seedSetup = seedPhase.${seedMode} or (throw "substrate/rust-tests: seedMode is \"link\" (the seed's target linked, member units rebuilt) or \"copy\" (the whole seed target copied); got \"${toString seedMode}\"");
-      patchCrates = if patches == null then { } else patches.crates;
-      patchNames = lib.attrNames patchCrates;
-      patchToml = pkgs.writeText "cargo-patch.toml" (''
-        [patch.crates-io]
-      '' + lib.concatStrings (lib.mapAttrsToList (n: d: ''
-        ${n} = { path = "${patches.root}/${d}" }
-      '') patchCrates));
-      patchGuard = n: ''
-        id=$(cargo pkgid --frozen ${n})
-        case "$id" in path+file://*) ;; *) echo "${n} resolved to $id, not to the patch ${patches.root}/${patchCrates.${n}}: its version does not meet the workspace's requirement" >&2; exit 1 ;; esac
-      '';
-      patchPhase = lib.optionalString (patches != null) ''
-        cat ${patchToml} >> .cargo/config.toml
-        cargo update --offline ${lib.concatMapStringsSep " " (n: "-p ${n}") patchNames}
-        ${lib.concatMapStrings patchGuard patchNames}
-      '';
+      patchNames = if patches == null then [ ] else lib.attrNames patches.crates;
+      patchPhase = patchSetup pkgs patches;
       closure = closureOf root member;
       skeleton = writeSkeleton pkgs root name;
       sources = sourcePaths root (closure ++ others);
@@ -375,7 +403,7 @@ let
         jq -n --argjson passed "$passed" --argjson receipt ${lib.escapeShellArg (builtins.toJSON { inherit member closure skip; })} '$receipt + { passed: $passed }' > "$out/receipt.json"
         runHook postInstall
       '';
-      passthru = { inherit closure skip sources testArgs seedMode; patched = patchNames; };
+      passthru = { inherit closure skip sources testArgs seedMode; testMode = "seed"; patched = patchNames; };
     });
 
   checkName = member: "rust-test-${baseNameOf member}";
@@ -402,24 +430,33 @@ let
     nativeBuildInputs ? [ ],
     buildInputs ? [ ],
     seedNativeBuildInputs ? nativeBuildInputs,
-    seedMode ? "link",
+    seedMode ? null,
+    testMode ? null,
+    graph ? null,
   }:
     let
-      seed = mkTestSeed pkgs {
+      mode = testModeOf { inherit root testMode seedMode graph; };
+      seed = if mode == "seed" then mkTestSeed pkgs {
         inherit root name members buildInputs;
         nativeBuildInputs = seedNativeBuildInputs;
-      };
+      } else null;
       checkOf = member: lib.nameValuePair (checkNameIn root member) (mkMemberTests pkgs {
-        inherit root name member seed env nativeBuildInputs buildInputs seedMode;
+        inherit root name member seed env nativeBuildInputs buildInputs seedMode graph;
+        testMode = mode;
         others = others ++ reads.${crateKey root member} or [ ];
         skip = skip.${crateKey root member} or [ ];
       });
     in
     {
       inherit seed;
+      graphWriter = perCrate.graphWriter pkgs { inherit root name; };
       checks = lib.listToAttrs (map checkOf members);
+      graphChecks = lib.optionalAttrs (mode == "per-crate" && (graph == null || graph == "committed")) {
+        ${perCrate.graphCheck} = perCrate.graphFresh pkgs { inherit root name; };
+      };
     };
 in
 {
-  inherit common lockClosure missingCrates nonRegistryNames membersOf skeletonFiles closureOf mkTestSeed mkMemberTests checkName checkNameIn crateKey defaultOthers mkMemberChecks;
+  inherit common lockClosure missingCrates nonRegistryNames membersOf skeletonFiles closureOf mkTestSeed mkMemberTests mkSeedTests checkName checkNameIn crateKey defaultOthers mkMemberChecks testModeOf;
+  inherit (perCrate) declaredSourcesOf graphFile graphApp graphCheck hasCommittedGraph testProfile rustcFlagsFor generatedGraph mkCrateTests graphFresh graphWriter;
 }

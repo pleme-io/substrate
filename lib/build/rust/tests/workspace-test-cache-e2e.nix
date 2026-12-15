@@ -63,8 +63,69 @@ let
     vendorDir = gitVendor;
     env.WB_FLAVOUR = "check";
   };
+  ctRoot = ./fixtures/crate-tests;
+  ctPatchRoot = ./fixtures/crate-tests-patch;
+  ctChecks = extra: (cache.mkMemberChecks pkgs ({
+    root = ctRoot;
+    name = "ct-e2e";
+    env.CT_FLAVOUR = "check";
+    skip.ct-core = [ "tests::skipped_row_never_runs" ];
+  } // extra)).checks;
+  ctPatched = graph: cache.mkMemberTests pkgs {
+    inherit graph;
+    root = ctRoot;
+    name = "ct-e2e";
+    member = "ct-core";
+    env.CT_FLAVOUR = "check";
+    skip = [ "tests::skipped_row_never_runs" ];
+    patches = {
+      root = ctPatchRoot;
+      lockFile = ctPatchRoot + "/cfg-if/Cargo.lock";
+      crates.cfg-if = "cfg-if";
+    };
+  };
 in
 {
+  inherit ctChecks ctPatched gitVendor;
+
+  perCrate = pkgs.linkFarmFromDrvs "rust-test-per-crate" (pkgs.lib.attrValues (ctChecks { }));
+
+  perCrateRed = pkgs.testers.testBuildFailure' {
+    drv = (ctChecks { env = { CT_FLAVOUR = "check"; CT_FIXTURE_MUST_FAIL = "1"; }; }).rust-test-ct-core;
+    name = "rust-test-per-crate-red";
+    expectedBuilderExitCode = 101;
+    expectedBuilderLogEntries = [
+      "test tests::negative_control_lever_is_unset ... FAILED"
+      "test dev_dependencies_resolve ... ok"
+    ];
+  };
+
+  perCratePatched = ctPatched (ctPatchRoot + "/Cargo.test.nix");
+
+  perCrateGitBuildScript = cache.mkMemberTests pkgs {
+    root = gitRoot;
+    name = "wb-e2e";
+    member = "wb-core";
+    vendorDir = gitVendor;
+    env.WB_FLAVOUR = "check";
+  };
+
+  seedLinkHashless = pkgs.testers.testBuildFailure' {
+    drv = (ctChecks { seedMode = "link"; }).rust-test-ct-wasm;
+    name = "rust-test-seed-link-hashless-red";
+    expectedBuilderExitCode = 101;
+    expectedBuilderLogEntries = [ "ct_wasm.d`: Permission denied (os error 13)" ];
+  };
+
+  graphFresh = cache.graphFresh pkgs { root = ctRoot; name = "ct-e2e"; };
+
+  graphStale = pkgs.testers.testBuildFailure' {
+    drv = cache.graphFresh pkgs { root = ctRoot; name = "ct-e2e-stale"; graph = gitRoot + "/Cargo.test.nix"; };
+    name = "rust-test-graph-stale-red";
+    expectedBuilderExitCode = 1;
+    expectedBuilderLogEntries = [ "Cargo.test.nix does not match the workspace's Cargo.lock and manifests" ];
+  };
+
   link = measured { seedMode = "link"; };
 
   linkBuildScript = gitBuildScript "link";

@@ -36,7 +36,7 @@ let
 
   defaultNative = [ "git" ];
 
-  knownFields = [ "native-build-inputs" "build-inputs" "skip" "env" "off" "reads" "seed-mode" ];
+  knownFields = [ "native-build-inputs" "build-inputs" "skip" "env" "off" "reads" "seed-mode" "test-mode" "test-graph" ];
 
   asPath = root:
     if builtins.isPath root then root
@@ -139,6 +139,8 @@ let
     skip ? { },
     env ? { },
     seedMode ? null,
+    testMode ? null,
+    graph ? null,
   }:
     let
       r = asPath root;
@@ -153,7 +155,9 @@ let
       members = membersFor r decl;
       skip = (decl.skip or { }) // skip;
       reads = readsOf r decl;
-      seedMode = if seedMode != null then seedMode else decl."seed-mode" or "link";
+      seedMode = if seedMode != null then seedMode else decl."seed-mode" or null;
+      testMode = if testMode != null then testMode else decl."test-mode" or null;
+      graph = if graph != null then graph else decl."test-graph" or null;
       env = lockEnv r // (decl.env or { }) // env;
       nativeBuildInputs = lib.unique (found.nativeBuildInputs ++ nativeBuildInputs);
       buildInputs = lib.unique (found.buildInputs ++ buildInputs);

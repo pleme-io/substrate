@@ -1,0 +1,20 @@
+[package]
+name = "ct-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata.substrate]
+sources = ["../shared"]
+
+[features]
+default = ["extra"]
+extra = []
+
+[dependencies]
+ct-wasm = { path = "../ct-wasm" }
+
+[dev-dependencies]
+ct-devonly = { path = "../ct-devonly" }
+ct-probe = { path = "../ct-probe" }
+cfg-if = "=1.0.0"

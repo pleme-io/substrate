@@ -36,6 +36,15 @@ let
     { label = "a crate's checks link the seed unless the workspace selects the full copy";
       pred = lib.all (c: c.seedMode == "link") (lib.attrValues singleChecks)
         && lib.all (c: c.seedMode == "copy") (lib.attrValues (rt.mkRustTestChecks pkgs { root = single; seedMode = "copy"; }).checks); }
+    { label = "a workspace that commits Cargo.test.nix gets per-crate checks and no seed, unless it declares a seed mode";
+      pred = let
+        ct = ./fixtures/crate-tests;
+        perCrate = rt.mkRustTestChecks pkgs { root = ct; };
+        seeded = rt.mkRustTestChecks pkgs { root = ct; seedMode = "link"; };
+      in perCrate.seed == null && lib.all (c: c.testMode == "per-crate") (lib.attrValues perCrate.checks)
+        && seeded.seed != null && lib.all (c: c.seedMode == "link") (lib.attrValues seeded.checks); }
+    { label = "test-mode and test-graph are declarable in metadata.substrate.tests";
+      pred = lib.elem "test-mode" rt.knownFields && lib.elem "test-graph" rt.knownFields; }
     { label = "a single package is the member \".\"";
       pred = cache.membersOf single == [ "." ]; }
     { label = "a root package's check is named for its package";

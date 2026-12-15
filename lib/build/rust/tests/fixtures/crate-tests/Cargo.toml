@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["ct-core", "ct-wasm", "ct-devonly", "ct-probe"]
+
+[profile.dev]
+debug-assertions = false
+
+[profile.dev.package.ct-wasm]
+opt-level = 1
