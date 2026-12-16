@@ -560,7 +560,7 @@ rec {
   mkCollisionCheck = { blue, bidamas, owned ? null, name ? "bidama-collisions", scope ? "distribution" }:
     let
       ownedList = "[${lib.concatMapStringsSep ", " (o: ''"${o}"'') owned}]";
-      mine = if owned == null then "records" else "filter(fn(r) contains(${ownedList}, pkg_name(r)) end, records)";
+      mine = if owned == null then "records" else "filter(fn(r) contains(${ownedList}, first(r)) end, records)";
       query =
         if scope == "namespace"
         then "namespace_duplicates(${mine})"
@@ -572,12 +572,11 @@ rec {
       mokurokuNames =
         [ "blue_path_roots" "catalog_of" ]
         ++ (if scope == "namespace" then [ "namespace_duplicates" ]
-            else if owned == null then [ "name_collisions" ] else [ "name_collisions_touching" ])
-        ++ lib.optional (owned != null) "pkg_name";
-      retsuNames = (lib.optional (owned != null) "contains") ++ [ "is_empty" "size" ];
+            else if owned == null then [ "name_collisions" ] else [ "name_collisions_touching" ]);
+      retsuNames = (lib.optionals (owned != null) [ "contains" "first" ]) ++ [ "is_empty" "size" ];
       list = names: lib.concatMapStringsSep ", " (n: ":" + n) names;
       seen = lib.optionalString (owned != null) ''
-          scanned = map(fn(r) pkg_name(r) end, records)
+          scanned = map(fn(r) first(r) end, records)
           assert is_empty(filter(fn(o) contains(scanned, o) == false end, ${ownedList})) == true
       '';
     in runCommand name { } ''

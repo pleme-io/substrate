@@ -32,6 +32,7 @@ let
   committed = builtins.tryEval (builtins.deepSeq
     (real.mkBidama { name = "refusal_dep"; blue = pkgs.hello; src = ../build/blue/bidama-refusal-fixture/refusal_dep; }).drvPath true);
   appOf = check: real.mkBlueApp ({ blue = pkgs.hello; bidamas = { }; name = "a"; source = "def main()\n  1\nend\n"; } // lib.optionalAttrs (check != null) { inherit check; });
+  ownedGate = (real.mkCollisionCheck { blue = pkgs.hello; bidamas = { }; owned = [ "a" ]; scope = "namespace"; }).buildCommand;
   results = {
     joinsEveryBidamaIntoOnePath = joined.paths == [
       "pa"
@@ -43,6 +44,7 @@ let
     aCommittedSourceWithItsLockEvaluates = committed.success && committed.value;
     anAppRunsBlueCheckByDefault = lib.hasInfix "bin/blue check" (appOf null).buildCommand;
     anAppWithCheckOffBuildsWithNoBlueStep = !(lib.hasInfix "bin/blue check" (appOf false).buildCommand);
+    theOwnedCollisionGateReadsARecordsPackageWithRetsuFirst = lib.hasInfix ":contains, :first" ownedGate && lib.hasInfix "first(r)" ownedGate && !(lib.hasInfix "pkg_name" ownedGate);
     theAppCheckIsItsOwnDerivation = lib.hasInfix "bin/blue check" (real.mkAppCheck { blue = pkgs.hello; bidamas = { }; name = "c"; program = ./blue-project-app-fixture/hello.b; }).buildCommand;
   };
 in
