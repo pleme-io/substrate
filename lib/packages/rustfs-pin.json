@@ -1,10 +1,10 @@
 {
   "version": "1.0.7",
-  "owner": "rustfs",
+  "owner": "pleme-io",
   "repo": "rustfs",
-  "rev": "03c8a1733d57a6ffc3095f63f765d396f5d04a3a",
-  "hash": "sha256-1EhpIpNsi/1yG3t5mjW4d3y7CiEzlMEHuubniM49N/I=",
-  "cargoHash": "sha256-NFA4sFA+NpH1Qx2U0x/ThRHg34oPYvM9IddOvoip8X4=",
+  "rev": "09219bb1ce16173f0f99f54f86e5138b418a0432",
+  "hash": "sha256-NLRP78UBLBb3RlRySLS+6w0z0EHMl9VaIKtA/kfCfpM=",
+  "cargoHash": "sha256-dS2Vd5cg5R24uWiGL3l2YGIDV9VfejPUxVj93z3Ycp0=",
   "license": "asl20",
   "rust": {
     "channel": "1.100.1",

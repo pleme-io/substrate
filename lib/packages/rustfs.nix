@@ -13,6 +13,7 @@
   releaseProfile ? {
     lto = "off";
     codegen-units = "16";
+    debug = "0";
   },
   consoleAssets ? null,
 }:
@@ -45,6 +46,9 @@ rustPlatform.buildRustPackage {
   postPatch = lib.optionalString (consoleAssets != null) ''
     cp -r ${consoleAssets}/. rustfs/static/
   '';
+
+  stripAllList = [ "bin" ];
+  stripAllFlags = [ "--strip-all" "--keep-section=.dep-v0" ];
 
   doCheck = false;
 
