@@ -1,7 +1,7 @@
 { lib }:
 {
   withCargoVendorPatch =
-    { final, name, lockPatch, crates ? [ ], cratePatch ? null }:
+    { final, name, lockPatch ? null, crates ? [ ], cratePatch ? null }:
     cargoDeps:
     final.runCommand "${cargoDeps.name}-${name}" { nativeBuildInputs = [ final.jq ]; } (''
       cp -rs ${cargoDeps} $out
@@ -13,7 +13,7 @@
       rm -r $out/source-registry-0/${c}
       cp -r --no-preserve=mode ${cargoDeps}/source-registry-0/${c} $out/source-registry-0/${c}
       jq -c 'del(.files["Cargo.toml"])' ${cargoDeps}/source-registry-0/${c}/.cargo-checksum.json > $out/source-registry-0/${c}/.cargo-checksum.json
-    '') crates + ''
+    '') crates + lib.optionalString (lockPatch != null) ''
       patch -d $out -p1 < ${lockPatch}
     '' + lib.optionalString (cratePatch != null) ''
       patch -d $out -p1 < ${cratePatch}
