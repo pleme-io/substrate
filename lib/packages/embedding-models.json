@@ -1,0 +1,24 @@
+{
+  "bge-small-en-v1_5": {
+    "repo": "BAAI/bge-small-en-v1.5",
+    "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "hash": "sha256-dbPqHUF+ZzsFFTXxafH8P4CB89UEl/LfPVnELdc+DPE=",
+    "dims": 384,
+    "license": "mit",
+    "task": "embed"
+  },
+  "bge-reranker-base": {
+    "repo": "BAAI/bge-reranker-base",
+    "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
+    "hash": "sha256-FF7W12wNc/8y2m2bvsrb336Ybr9xliFoORTDLxlUDo4=",
+    "task": "rerank",
+    "license": "mit",
+    "files": [
+      "config.json",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "special_tokens_map.json",
+      "model.safetensors"
+    ]
+  }
+}

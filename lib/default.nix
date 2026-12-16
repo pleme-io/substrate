@@ -2310,4 +2310,6 @@ in rec {
   # `substrate.iroha` (system-independent; this per-system binding is a
   # convenience for pkgs-bound consumers of substrate.lib.${system}).
   iroha = import ./iroha { inherit (pkgs) lib; };
+
+  embeddingModel = pkgs.callPackage ./packages/embedding-model.nix { };
 }

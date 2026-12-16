@@ -1,0 +1,13 @@
+{
+  "version": "1.10.1",
+  "owner": "huggingface",
+  "repo": "text-embeddings-inference",
+  "rev": "e5bae877d23aa17f2f5d44717efb0a7c72e7de44",
+  "hash": "sha256-VfDhOm5soGEt1mwswOAYM74SiqbHPQYDv/qdFIoRs+c=",
+  "cargoHash": "sha256-7dIa+nlMFXm+fmpfBXfgmbrYLsQwLcf18Q0uNkEGwis=",
+  "license": "asl20",
+  "rust": {
+    "channel": "1.100.1",
+    "sha256": "sha256-W3A3rtdDaQW5yOvFr5JVTfngRUCKKUqPCPIW/3aH0nM="
+  }
+}

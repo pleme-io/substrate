@@ -284,6 +284,16 @@ EOF2
             inherit pkgs;
             inherit (packagesPkgsFor system) rustfs;
           };
+          text-embeddings-inference-smoke = import ./lib/packages/tests/text-embeddings-inference-smoke.nix {
+            inherit pkgs;
+            inherit (packagesPkgsFor system) text-embeddings-inference;
+            model = (packagesPkgsFor system).embeddingModels.bge-small-en-v1_5;
+          };
+          text-embeddings-inference-rerank-smoke = import ./lib/packages/tests/text-embeddings-inference-rerank-smoke.nix {
+            inherit pkgs;
+            inherit (packagesPkgsFor system) text-embeddings-inference;
+            model = (packagesPkgsFor system).embeddingModels.bge-reranker-base;
+          };
         } // {
 
           # FORMATTERS — the registry's refusals plus one round trip per
@@ -1255,6 +1265,7 @@ EOF2
         packages = eachSystem (system: {
           gen = genFor system;
           rustfs = (packagesPkgsFor system).rustfs;
+          text-embeddings-inference = (packagesPkgsFor system).text-embeddings-inference;
           kind-run = (kindRunFor system).runner;
           kind-run-fixture = kindRunFixture system { };
           kind-run-fixture-broken = kindRunFixture system { image = "kind-run-absent:0.0.0"; };
