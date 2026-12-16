@@ -2233,6 +2233,7 @@ in rec {
     mkPackageImage
     mkDistrolessImage
     distrolessToolset
+    shDashShim
     nonrootUid
     nonrootGid;
 

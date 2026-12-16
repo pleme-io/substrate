@@ -819,4 +819,6 @@ in {
   # contents list (lib/build/go/hardened-image.nix) reuses these exact files
   # rather than writing a second, drifting copy of the same three lines.
   inherit nonrootPasswd nonrootGroup;
+
+  inherit shDashShim;
 }

@@ -380,6 +380,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.cve-canary'
       - name: checks.vuln-data-corrections (lib/security/vuln-data-corrections — typed corrections applied to the pinned grype database)
         run: nix build --no-link -L '.#checks.x86_64-linux.vuln-data-corrections'
+      - name: checks.sh-dash-shim (lib/build/oci/hardened-base.nix — lib.<system>.shDashShim resolves /bin/sh to dash; a bash shim fails)
+        run: nix build --no-link -L '.#checks.x86_64-linux.sh-dash-shim'
       - name: checks.go-vuln-check-cgo (lib/build/go/hardened-image.nix — mkGoVulnCheck runs with the binaries' CGO_ENABLED, tags and the pinned offline database)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-vuln-check-cgo'
 

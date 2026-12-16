@@ -742,6 +742,10 @@ EOF2
           cve-canary =
             let cveGate = import ./lib/security/cve-gate.nix { inherit pkgs; };
             in import ./lib/security/tests/cve-canary-test.nix { inherit pkgs; inherit (cveGate) cveCanary grypeDb; };
+          sh-dash-shim = import ./lib/build/oci/tests/sh-dash-shim-test.nix {
+            inherit pkgs;
+            inherit (import ./lib/build/oci/hardened-base.nix { inherit pkgs system; }) shDashShim;
+          };
           vuln-data-corrections =
             import ./lib/security/tests/vuln-data-corrections-test.nix { inherit pkgs; inherit (import ./lib/security/cve-gate.nix { inherit pkgs; }) grypeDb; };
 
