@@ -1,8 +1,6 @@
 {
   lib,
   pinnedRustPackage,
-  pkg-config,
-  openssl,
   rustToolchain,
   pin ? lib.importJSON ./text-embeddings-inference-pin.json,
   source ? null,
@@ -26,9 +24,6 @@ pinnedRustPackage {
   inherit pin rustToolchain source releaseProfile;
   systemLinker = true;
 
-  nativeBuildInputs = [ pkg-config ];
-  buildInputs = [ openssl ];
-
   cargoBuildFlags = [ "--package" "text-embeddings-router" "--bin" "text-embeddings-router" ];
 
   buildNoDefaultFeatures = true;
@@ -42,7 +37,7 @@ pinnedRustPackage {
 
   meta = {
     description = "Text embeddings inference server, CPU build on the candle backend";
-    homepage = "https://github.com/huggingface/text-embeddings-inference";
+    homepage = "https://github.com/pleme-io/text-embeddings-inference";
     changelog = "https://github.com/huggingface/text-embeddings-inference/releases/tag/v${pin.version}";
     license = lib.licenses.${pin.license};
     mainProgram = "text-embeddings-router";

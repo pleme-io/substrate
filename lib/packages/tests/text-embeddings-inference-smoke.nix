@@ -8,7 +8,7 @@ let
   run = { dims, cosine, tolerance }:
     pkgs.runCommand "text-embeddings-inference-smoke-${toString dims}"
       {
-        nativeBuildInputs = [ tei pkgs.curl pkgs.jq ];
+        nativeBuildInputs = [ tei pkgs.curl pkgs.jq pkgs.patchelf ];
         meta.timeout = 600;
       }
       ''
@@ -18,6 +18,7 @@ let
         port=$((20000 + $$ % 20000))
 
         text-embeddings-router --version | grep -q ${tei.version} || fail "text-embeddings-router --version does not report ${tei.version}"
+        if patchelf --print-needed ${tei}/bin/text-embeddings-router | grep -q '^libssl'; then fail "text-embeddings-router links libssl"; fi
         text-embeddings-router --model-id ${model.path} --hostname 127.0.0.1 --port $port \
           --uds-path "$TMPDIR/tei.sock" --huggingface-hub-cache "$TMPDIR/hub" > "$TMPDIR/tei.log" 2>&1 &
         pid=$!
