@@ -378,6 +378,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-forbidden'
       - name: checks.cve-canary (lib/security/cve-canary.nix — the log4j-core 2.14.1 canary fails on an empty grype database and matches on the pinned one)
         run: nix build --no-link -L '.#checks.x86_64-linux.cve-canary'
+      - name: checks.vuln-data-corrections (lib/security/vuln-data-corrections — typed corrections applied to the pinned grype database)
+        run: nix build --no-link -L '.#checks.x86_64-linux.vuln-data-corrections'
       - name: checks.go-vuln-check-cgo (lib/build/go/hardened-image.nix — mkGoVulnCheck runs with the binaries' CGO_ENABLED, tags and the pinned offline database)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-vuln-check-cgo'
 
@@ -714,6 +716,30 @@ jobs:
 
       - name: build/go/tests/module-lock-test.nix (43 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-module-lock'
+
+  packages-smokes:
+    name: packages — text-embeddings-inference smokes
+    runs-on: ${{ github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org') }}
+    steps:
+      - id: token
+        uses: pleme-io/actions/github-token@main
+        with:
+          source: ${{ vars.TOKEN_SOURCE || 'app' }}
+          pat: ${{ secrets.BOT_PAT }}
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: pleme-io/actions/nix-setup@main
+        with:
+          github-token: ${{ steps.token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: checks.text-embeddings-inference-smoke (lib/packages/text-embeddings-inference.nix — bge-small-en-v1.5 embeds 384 dims at a pinned cosine; a 768-dim fixture fails)
+        run: nix build --no-link -L '.#checks.x86_64-linux.text-embeddings-inference-smoke'
+
+      - name: checks.text-embeddings-inference-rerank-smoke (lib/packages/text-embeddings-inference.nix — bge-reranker-base ranks the relevant fixture first; a swapped fixture fails)
+        run: nix build --no-link -L '.#checks.x86_64-linux.text-embeddings-inference-rerank-smoke'
 
   darwin-signature:
     name: darwin — build-time code signatures
