@@ -382,6 +382,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.vuln-data-corrections'
       - name: checks.sh-dash-shim (lib/build/oci/hardened-base.nix — lib.<system>.shDashShim resolves /bin/sh to dash; a bash shim fails)
         run: nix build --no-link -L '.#checks.x86_64-linux.sh-dash-shim'
+      - name: checks.oci-base-dedupe (lib/build/oci/hardened-base.nix — mkPackageImage { dedupeBase = true; } keeps every store path in one layer; without it a base store path lands in two)
+        run: nix build --no-link -L '.#checks.x86_64-linux.oci-base-dedupe'
       - name: checks.go-vuln-check-cgo (lib/build/go/hardened-image.nix — mkGoVulnCheck runs with the binaries' CGO_ENABLED, tags and the pinned offline database)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-vuln-check-cgo'
 

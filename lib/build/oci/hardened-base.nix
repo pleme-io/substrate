@@ -621,9 +621,19 @@ let
     # `pending-maxlayers-wiring` in versions.nix still stands for the OTHER four
     # builders; this closes nothing fleet-wide and is not a substitute for it.
     maxLayers ? null,
+    dedupeBase ? false,
   }: let
     imageContents = [ package ] ++ extraContents;
-  in (dockerTools.buildLayeredImage ({
+    baseDedupePipeline = pkgs.runCommand "${publishName}-base-dedupe-pipeline.json" {
+      nativeBuildInputs = [ pkgs.jq pkgs.gnutar pkgs.gzip ];
+      closure = pkgs.closureInfo { rootPaths = base.contents; };
+    } ''
+      baseLayers=$(tar -xOzf ${base} manifest.json | jq '.[0].Layers | length')
+      available=$(( ${toString (if maxLayers == null then 100 else maxLayers)} - baseLayers - 1 ))
+      jq -R . < $closure/store-paths | jq -s --argjson n "$available" '[["remove_paths", .], ["popularity_contest"], ["limit_layers", $n]]' > $out
+    '';
+  in assert lib.assertMsg (!dedupeBase || base ? contents) "mkPackageImage ${publishName}: dedupeBase needs a base built by mk*Base, which carries its contents";
+  (dockerTools.buildLayeredImage ({
     name = publishName;
     tag = publishTag;
     fromImage = base;
@@ -678,7 +688,8 @@ let
         "io.pleme.rebuild.service" = service;
       } // labels;
     };
-  } // lib.optionalAttrs (maxLayers != null) { inherit maxLayers; })) // {
+  } // lib.optionalAttrs (maxLayers != null) { inherit maxLayers; }
+    // lib.optionalAttrs dedupeBase { layeringPipeline = baseDedupePipeline; })) // {
     # See the passthru-chain comment above `mkDistrolessStaticBase` — the
     # compression-blind-spot fix. `base.contents` carries the hardened
     # base's own real Nix packages forward so the closure covers the
