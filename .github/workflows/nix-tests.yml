@@ -376,6 +376,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-serves'
       - name: checks.go-minimal-image-forbidden (lib/build/go/minimal-image-check.nix — forbidden entries match whole path components)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-minimal-image-forbidden'
+      - name: checks.cve-canary (lib/security/cve-canary.nix — the log4j-core 2.14.1 canary fails on an empty grype database and matches on the pinned one)
+        run: nix build --no-link -L '.#checks.x86_64-linux.cve-canary'
       - name: checks.go-vuln-check-cgo (lib/build/go/hardened-image.nix — mkGoVulnCheck runs with the binaries' CGO_ENABLED, tags and the pinned offline database)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-vuln-check-cgo'
 
