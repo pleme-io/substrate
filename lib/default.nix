@@ -2276,7 +2276,7 @@ in rec {
   # cannot analyse at all exits 0 and reads as clean. Requires `tataraScript`
   # (the verdict body is scan-floor.tlisp) and takes a DECLARED expectTargets
   # list, so losing a target class is red too. No ignore surface by design.
-  inherit (cveGateModule) mkCveGateApp mkScanFloorApp cveCanary grypeDb;
+  inherit (cveGateModule) mkCveGateApp mkScanFloorApp cveCanary grypeDb grypeDbRaw;
   inherit (sbomEmitModule) mkSbomApp mkSbomAttestApp;
   inherit (cosignSignModule) mkCosignSignApp mkCosignVerifyApp;
 

@@ -732,6 +732,8 @@ EOF2
           cve-canary =
             let cveGate = import ./lib/security/cve-gate.nix { inherit pkgs; };
             in import ./lib/security/tests/cve-canary-test.nix { inherit pkgs; inherit (cveGate) cveCanary grypeDb; };
+          vuln-data-corrections =
+            import ./lib/security/tests/vuln-data-corrections-test.nix { inherit pkgs; inherit (import ./lib/security/cve-gate.nix { inherit pkgs; }) grypeDb; };
 
           # The hardened peer of the above: same fixture, built through
           # mkHardenedGoImage with nothing overridden, so a wrong default in
