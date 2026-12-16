@@ -38,7 +38,7 @@ pinnedRustPackage {
   meta = {
     description = "Text embeddings inference server, CPU build on the candle backend";
     homepage = "https://github.com/pleme-io/text-embeddings-inference";
-    changelog = "https://github.com/huggingface/text-embeddings-inference/releases/tag/v${pin.version}";
+    changelog = "https://github.com/pleme-io/text-embeddings-inference/commits/${pin.rev}";
     license = lib.licenses.${pin.license};
     mainProgram = "text-embeddings-router";
     platforms = lib.platforms.unix;

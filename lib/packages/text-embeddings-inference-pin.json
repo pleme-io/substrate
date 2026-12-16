@@ -1,10 +1,10 @@
 {
   "version": "1.10.1",
-  "owner": "huggingface",
+  "owner": "pleme-io",
   "repo": "text-embeddings-inference",
-  "rev": "e5bae877d23aa17f2f5d44717efb0a7c72e7de44",
-  "hash": "sha256-VfDhOm5soGEt1mwswOAYM74SiqbHPQYDv/qdFIoRs+c=",
-  "cargoHash": "sha256-7dIa+nlMFXm+fmpfBXfgmbrYLsQwLcf18Q0uNkEGwis=",
+  "rev": "51cdaee723b291235b89bf7f0c00b7054e2be533",
+  "hash": "sha256-1pTbDU8e7QaYTeo0zJ4xfWOYIFcoSYWXM4pnpBy1jLw=",
+  "cargoHash": "sha256-D/icqCIyITZSnvxSgCw6eD7bNRXk6KbxQ5/idy0CE3Q=",
   "license": "asl20",
   "rust": {
     "channel": "1.100.1",
