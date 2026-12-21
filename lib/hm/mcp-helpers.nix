@@ -248,11 +248,11 @@ in rec {
       if [ -f ${escapeShellArg path} ]; then
         export ${var}="$(cat ${escapeShellArg path})"
       fi
-    '') server.envFiles);
+    '') (server.envFiles or {}));
 
     staticExports = concatStringsSep "\n" (mapAttrsToList (var: val: ''
       export ${var}=${escapeShellArg val}
-    '') server.env);
+    '') (server.env or {}));
 
     cleanEnv = concatStringsSep " " (map (var: ''''${${var}+"${var}=''$${var}"}'')
       (mcpAllowedEnvironment server));

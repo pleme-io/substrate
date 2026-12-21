@@ -1199,8 +1199,18 @@ in runTests [
       data = { command = "/bin/entry"; args = [ "mcp" ]; };
       off = { command = "/bin/entry"; enable = false; };
     };
+    # FORCE the wrapper text: the stub writeShellScript ignores its text
+    # argument, so a laziness bug in mkMcpWrapperText (a bare attr access
+    # on contract data) passes this suite and dies only in a real
+    # derivationStrict — exactly how envFiles-missing reached the fleet
+    # build while 100/100 stayed green.
+    text = (mcpHelpers.mkMcpWrapperText { envBin = "/stub/env"; }) "data" {
+      command = "/bin/entry";
+      args = [ "mcp" ];
+    };
   in mkTest "mcp-resolve-accepts-contract-data"
-    (resolved ? data && !(resolved ? off) && resolved.data.command == "/nix/store/stub-mcp-data")
-    "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically")
+    (resolved ? data && !(resolved ? off) && resolved.data.command == "/nix/store/stub-mcp-data"
+      && builtins.isString text && builtins.match ".*/bin/entry mcp$" text != null)
+    "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically; the wrapper text itself is forced, not just its path")
 
 ]
