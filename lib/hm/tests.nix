@@ -28,8 +28,8 @@ in runTests [
 
   (mkTest "mcp-entry-minimal"
     (let e = serviceHelpers.mkMcpServerEntry { command = "/bin/zoekt-mcp"; };
-    in e.type == "stdio" && e.command == "/bin/zoekt-mcp" && !(e ? args) && !(e ? env))
-    "minimal MCP entry should only have type and command, omit empty args/env")
+    in e.command == "/bin/zoekt-mcp" && !(e ? args) && !(e ? env) && !(e ? type))
+    "minimal MCP entry is contract data: command only, no wire `type` key, empty args/env omitted")
 
   (mkTest "mcp-entry-with-args"
     (let e = serviceHelpers.mkMcpServerEntry { command = "/bin/tool"; args = ["--port" "8080"]; };
@@ -1189,5 +1189,18 @@ in runTests [
     (resolved.bare.command == "/nix/store/stub-mcp-bare" && resolved.bare.args == [ ]
       && resolved.inheriting.command == "/bin/inh")
     "a server with no env still gets a wrapper so it starts clean; an inheriting one keeps the direct exec")
+
+  (let
+    stubPkgs = {
+      writeShellScript = n: t: "/nix/store/stub-${n}";
+      coreutils = "/stub/coreutils";
+    };
+    resolved = mcpHelpers.mkResolvedServers stubPkgs {
+      data = { command = "/bin/entry"; args = [ "mcp" ]; };
+      off = { command = "/bin/entry"; enable = false; };
+    };
+  in mkTest "mcp-resolve-accepts-contract-data"
+    (resolved ? data && !(resolved ? off) && resolved.data.command == "/nix/store/stub-mcp-data")
+    "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically")
 
 ]

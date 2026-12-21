@@ -24,8 +24,14 @@
 with lib;
 let
   # ─── Internal: resolve command path from server definition ──────────
+  # `or` defaults throughout: the resolver accepts CONTRACT DATA (an
+  # mcpServerOpts-shaped attrset written by hand or a helper, missing the
+  # option system's defaults) as well as merged option values. One
+  # projector, both inputs — the normalization that lets every
+  # registration surface (anvil registry, claude extraServers,
+  # services.*.mcp.serverEntry) resolve identically.
   _mkCommandPath = server:
-    if server.package != null && !(lib.hasPrefix "/" server.command)
+    if (server.package or null) != null && !(lib.hasPrefix "/" server.command)
     then "${server.package}/bin/${server.command}"
     else server.command;
 # rec needed: mkResolvedServers→mkMcpWrapper, mkMcpJson→mkFilterForAgent,
@@ -264,7 +270,7 @@ in rec {
   mkMcpWrapper = pkgs: name: server: let
     cmd = _mkCommandPath server;
 
-    needsWrapper = server.envFiles != {} || server.env != {}
+    needsWrapper = (server.envFiles or {}) != {} || (server.env or {}) != {}
       || !(server.inheritEnvironment or false);
 
     script = pkgs.writeShellScript "mcp-${name}"
@@ -285,7 +291,7 @@ in rec {
     # becomes a rebuild failure naming the server. Only when `package` is set:
     # a bare `command` is resolved from the consumer's PATH at RUN time, which
     # is a different promise and not ours to check.
-    else if server.package == null then script
+    else if (server.package or null) == null then script
     else
       pkgs.runCommand "mcp-${name}" { } ''
         if [ ! -x ${escapeShellArg cmd} ]; then
@@ -299,22 +305,25 @@ in rec {
   # ─── Resolve Servers ───────────────────────────────────────────────
   # Transforms server option definitions into resolved MCP entry format.
   # Only includes enabled servers. Generates wrappers as needed.
+  # Accepts BOTH merged option values and CONTRACT DATA (attrsets missing
+  # the option defaults — a hand-written or helper-produced entry): every
+  # key is read with its option default, so `enable` absent means enabled.
   #
   # Returns: { name = { type = "stdio"; command = "..."; args = [...]; }; }
   #
   # Example:
   #   resolved = mcpHelpers.mkResolvedServers pkgs cfg.mcp.servers;
   mkResolvedServers = pkgs: servers: let
-    enabled = filterAttrs (_: s: s.enable) servers;
+    enabled = filterAttrs (_: s: s.enable or true) servers;
   in mapAttrs (name: server:
     if (server.transport or "stdio") == "http" then
-      assert server.url != null
+      assert (server.url or null) != null
         || throw "mcp server ${name}: transport = \"http\" needs `url`";
       { type = "http"; inherit (server) url; }
-      // optionalAttrs (server.headers != {}) { inherit (server) headers; }
+      // optionalAttrs ((server.headers or {}) != {}) { inherit (server) headers; }
       // optionalAttrs ((server.headersHelper or null) != null) { inherit (server) headersHelper; }
     else
-      assert server.command != ""
+      assert (server.command or "") != ""
         || throw "mcp server ${name}: transport = \"stdio\" needs `command`";
       let
         wrapper = mkMcpWrapper pkgs name server;
@@ -322,7 +331,7 @@ in rec {
       in {
         type = "stdio";
         command = if wrapper != null then "${wrapper}" else directCmd;
-        args = if wrapper != null then [] else server.args;
+        args = if wrapper != null then [] else (server.args or []);
       }) enabled;
 
   # ─── Per-Agent Filtering ───────────────────────────────────────────

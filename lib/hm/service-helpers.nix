@@ -61,9 +61,13 @@ in
   };
 
   # ─── MCP server entry value (DEPRECATED — use mkAnvilRegistration) ───
-  # Builds the standard stdio MCP entry attrset.
-  # Kept for backward compatibility. New services should use
-  # mkAnvilRegistration to self-register with blackmatter-anvil.
+  # Builds an mcpServerOpts-CONTRACT entry: plain data (command/args/env),
+  # no wire keys. Normalized 2026-12-21 — it used to emit the wire shape
+  # (`type = "stdio"`), the last producer of the pre-contract spelling;
+  # claude's extraServers and anvil's registry share mcpServerOpts, and
+  # mkResolvedServers (mcp-helpers.nix) now accepts contract data directly
+  # (missing keys read as the option defaults). Kept as the deprecated
+  # alias so every service module migrated by existing.
   #
   # Example:
   #   hmHelpers.mkMcpServerEntry {
@@ -75,13 +79,13 @@ in
     args ? [],
     env ? {},
   }: {
-    type = "stdio";
     command = toString command;
   } // optionalAttrs (args != []) {
-    inherit args;
-  } // optionalAttrs (env != {}) {
-    inherit env;
-  };
+      inherit args;
+    }
+    // optionalAttrs (env != {}) {
+      inherit env;
+    };
 
   # ─── Anvil self-registration ────────────────────────────────────────
   # Generates config that writes an MCP server definition to anvil.
