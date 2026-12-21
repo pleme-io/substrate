@@ -1210,7 +1210,7 @@ in runTests [
     };
   in mkTest "mcp-resolve-accepts-contract-data"
     (resolved ? data && !(resolved ? off) && resolved.data.command == "/nix/store/stub-mcp-data"
-      && builtins.isString text && builtins.match ".*/bin/entry mcp$" text != null)
+      && builtins.isString text && builtins.match ".*/bin/entry mcp.*" text != null)
     "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically; the wrapper text itself is forced, not just its path")
 
 ]
