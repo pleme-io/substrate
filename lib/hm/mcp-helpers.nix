@@ -292,7 +292,7 @@ in rec {
     ${envFileExports}
     ${staticExports}
     ${trustDefaults}
-    exec ${launcher}${escapeShellArg cmd} ${concatStringsSep " " (map escapeShellArg server.args)}
+    exec ${launcher}${escapeShellArg cmd} ${concatStringsSep " " (map escapeShellArg (server.args or serverDefaults.args))}
   '';
 
   mkMcpWrapper = pkgs: name: server: let

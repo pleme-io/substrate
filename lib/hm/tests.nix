@@ -1208,9 +1208,16 @@ in runTests [
       command = "/bin/entry";
       args = [ "mcp" ];
     };
+    # args-less contract data: the exec line must still compute (the
+    # bare `server.args` here is what killed the fleet build while the
+    # suite stayed green — the first forced-text entry carried args).
+    textBare = (mcpHelpers.mkMcpWrapperText { envBin = "/stub/env"; }) "bare" {
+      command = "/bin/entry";
+    };
   in mkTest "mcp-resolve-accepts-contract-data"
     (resolved ? data && !(resolved ? off) && resolved.data.command == "/nix/store/stub-mcp-data"
-      && builtins.isString text && builtins.match ".*/bin/entry mcp.*" text != null)
+      && builtins.isString text && builtins.match ".*/bin/entry mcp.*" text != null
+      && builtins.isString textBare && builtins.match ".*/bin/entry.*" textBare != null)
     "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically; the wrapper text itself is forced, not just its path")
 
 ]
