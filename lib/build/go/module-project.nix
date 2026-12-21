@@ -31,7 +31,17 @@ let
     if both == [ ] then a // b
     else throw "${where}: ${what} ${lib.concatStringsSep ", " both} is declared twice (a lock row and an engine output share the name)";
 
-  projectFor =
+  withoutVendor = src:
+    if !(builtins.pathExists (src + "/vendor")) then src
+    else builtins.path {
+      path = src;
+      name = "source";
+      filter = path: type: !(type == "directory" && baseNameOf path == "vendor" && dirOf path == toString src);
+    };
+
+  projectFor = args: projectForSource (args // { src = withoutVendor args.src; });
+
+  projectForSource =
     {
       system,
       src,
@@ -338,5 +348,5 @@ let
     };
 in
 {
-  inherit projectFor project moduleLock;
+  inherit projectFor project moduleLock withoutVendor;
 }

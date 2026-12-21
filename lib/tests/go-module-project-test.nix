@@ -31,6 +31,8 @@ let
   unloweredCatalog = builtins.tryEval (loweredOf { }).checks.project.drvPath;
 
   refused = builtins.tryEval (projectOf "unknown-key").packages.default.drvPath;
+  stripped = engine.withoutVendor (fixtures + "/vendored");
+  strippedTop = builtins.readDir stripped;
 
   itestSrc = fixtures + "/integration";
   itestWith = integration: engine.projectFor { inherit system vulnDb integration; src = itestSrc; };
@@ -49,6 +51,9 @@ let
 
   evalFacts = [
     { what = "the unknown-key lock is refused at evaluation"; ok = !refused.success; }
+    { what = "a committed top-level vendor dir is left out of the module source"; ok = !(strippedTop ? vendor) && strippedTop ? "go.mod"; }
+    { what = "a nested vendor dir stays in the module source"; ok = (builtins.readDir (stripped + "/pkg")) ? vendor; }
+    { what = "a source with no vendor dir is passed through unchanged"; ok = engine.withoutVendor toolSrc == toolSrc; }
     { what = "the library's post_merge row is out of checks"; ok = !(library.checks ? smoke-after-merge) && library.postMerge ? smoke-after-merge; }
     { what = "the library's ci row is a check"; ok = library.checks ? smoke; }
     { what = "the library lowers every gate it turns on"; ok = lib.all (c: library.checks ? ${c}) [ "lock-fresh" "form" "vet" "test" "lint" "vuln" "generated-words-fresh" "project" ]; }
