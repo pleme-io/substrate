@@ -27,9 +27,7 @@ let
 
   tool = vn: name:
     if lib.hasSuffix ".nix" name then pkgs.callPackage (src + "/${name}") { }
-    else lib.attrByPath (lib.splitString "." name)
-      (throw "lib.project: vm_check(\"${vn}\") tool `${name}` is no attribute in nixpkgs")
-      pkgs;
+    else (import ../lock-tools.nix { inherit pkgs; what = "lib.project: vm_check(\"${vn}\")"; }).one name;
 
   booted = vn: spec: k: kernel:
     let

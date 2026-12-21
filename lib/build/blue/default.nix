@@ -11,6 +11,7 @@
 {
   bidamas = args: import ./bidamas.nix args;
   toolchain = args: import ./toolchain.nix args;
+  lockTools = args: import ./lock-tools.nix args;
   project = args: import ./project/project.nix args;
   vmCheck = args: import ./project/vm-check.nix args;
   commands = args: import ./commands.nix args;

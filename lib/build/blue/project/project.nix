@@ -257,14 +257,8 @@ let
       # that file and nothing else in the project.
       programFile = f: builtins.path { path = src + "/${f}"; name = baseNameOf f; };
 
-      platform = if pkgs.stdenv.isLinux then "linux" else if pkgs.stdenv.isDarwin then "darwin" else pkgs.stdenv.hostPlatform.parsed.kernel.name;
-      onThisPlatform = t: !((m.tool_platforms or { }) ? ${t}) || lib.elem platform m.tool_platforms.${t};
-
-      tools = map
-        (t: lib.attrByPath (lib.splitString "." t)
-          (throw "lib.project: tool(\"${t}\") names no attribute in nixpkgs")
-          pkgs)
-        (lib.filter onThisPlatform m.tools);
+      lockTools = import ../lock-tools.nix { inherit pkgs; what = "lib.project ${name}"; };
+      tools = lockTools.ofManifest m;
 
       # The project's own packages, composed over `public` in one graph, so a
       # private package's needs(...) on a public one resolves at build time.
@@ -430,11 +424,7 @@ let
             else
               oci.mkDistrolessImage (common // {
                 shell = deviation.shell or false;
-                entrypointTools = map
-                  (t: lib.attrByPath (lib.splitString "." t)
-                    (throw "lib.project: image(\"${iname}\") tools names `${t}`, no attribute in nixpkgs")
-                    pkgs)
-                  (deviation.tools or [ ]);
+                entrypointTools = (import ../lock-tools.nix { inherit pkgs; what = "lib.project: image(\"${iname}\")"; }).resolve (deviation.tools or [ ]);
               });
           tier =
             if deviation == null then "distroless-static"

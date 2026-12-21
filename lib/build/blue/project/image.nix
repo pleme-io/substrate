@@ -23,11 +23,7 @@ let
     else
       throw "lib.project: ${what} publishes to ${repository}; the image's source label is derived only for ghcr.io/<org>/<repo>";
 
-  toolsOf = what: names: map
-    (t: lib.attrByPath (lib.splitString "." t)
-      (throw "lib.project: ${what} tools names `${t}`, no attribute in nixpkgs")
-      pkgs)
-    names;
+  toolsOf = what: (import ../lock-tools.nix { inherit pkgs; what = "lib.project: ${what}"; }).resolve;
 in
 {
   inherit scannableBlue;
