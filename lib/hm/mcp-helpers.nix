@@ -23,15 +23,41 @@
 { lib }:
 with lib;
 let
+  # ─── The one defaults table ─────────────────────────────────────────
+  # Every default an mcpServerOpts entry carries, declared ONCE. The
+  # option declarations below read their defaults from this table, and the
+  # resolver reads the same table through `or` when it is handed CONTRACT
+  # DATA (an entry written by hand or a helper, missing the module
+  # system's merge). One table, two readers — a default changed here is
+  # changed everywhere, and a divergence between option default and
+  # resolver fallback is unrepresentable.
+  serverDefaults = {
+    enable = true;
+    transport = "stdio";
+    url = null;
+    headers = { };
+    headersHelper = null;
+    command = "";
+    args = [ ];
+    env = { };
+    envFiles = { };
+    inheritEnvironment = false;
+    passEnvironment = [ ];
+    package = null;
+    description = "";
+    agents = [ ];
+    scopes = [ ];
+    hosts = [ ];
+  };
+
   # ─── Internal: resolve command path from server definition ──────────
-  # `or` defaults throughout: the resolver accepts CONTRACT DATA (an
-  # mcpServerOpts-shaped attrset written by hand or a helper, missing the
-  # option system's defaults) as well as merged option values. One
-  # projector, both inputs — the normalization that lets every
-  # registration surface (anvil registry, claude extraServers,
-  # services.*.mcp.serverEntry) resolve identically.
+  # `or` fallbacks read serverDefaults: the resolver accepts CONTRACT
+  # DATA as well as merged option values. One projector, both inputs —
+  # the normalization that lets every registration surface (anvil
+  # registry, claude extraServers, services.*.mcp.serverEntry) resolve
+  # identically.
   _mkCommandPath = server:
-    if (server.package or null) != null && !(lib.hasPrefix "/" server.command)
+    if (server.package or serverDefaults.package) != null && !(lib.hasPrefix "/" server.command)
     then "${server.package}/bin/${server.command}"
     else server.command;
 # rec needed: mkResolvedServers→mkMcpWrapper, mkMcpJson→mkFilterForAgent,
@@ -46,15 +72,17 @@ in rec {
   #   };
   mcpServerOpts = { ... }: {
     options = {
+      # Defaults read from `serverDefaults` — the one table — so a default
+      # here and the resolver's `or` fallback can never diverge.
       enable = mkOption {
         type = types.bool;
-        default = true;
+        default = serverDefaults.enable;
         description = "Whether this MCP server is active.";
       };
 
       transport = mkOption {
         type = types.enum [ "stdio" "http" ];
-        default = "stdio";
+        default = serverDefaults.transport;
         description = ''
           stdio: anvil launches `command` locally. http: a remote MCP server at
           `url` (streamable HTTP); the agent owns the connection and its auth
@@ -65,19 +93,19 @@ in rec {
 
       url = mkOption {
         type = types.nullOr types.str;
-        default = null;
+        default = serverDefaults.url;
         description = "Remote MCP endpoint. Required when transport = \"http\".";
       };
 
       headers = mkOption {
         type = types.attrsOf types.str;
-        default = {};
+        default = serverDefaults.headers;
         description = "Static HTTP headers for an http server. Never put a secret here: it lands in the Nix store.";
       };
 
       headersHelper = mkOption {
         type = types.nullOr types.str;
-        default = null;
+        default = serverDefaults.headersHelper;
         description = ''
           Command the agent runs at connect time; it prints the request headers
           as one JSON object. This is how an http server gets a secret header:
@@ -89,31 +117,31 @@ in rec {
 
       command = mkOption {
         type = types.str;
-        default = "";
+        default = serverDefaults.command;
         description = "Executable command (binary name or path). Required when transport = \"stdio\".";
       };
 
       args = mkOption {
         type = types.listOf types.str;
-        default = [];
+        default = serverDefaults.args;
         description = "Arguments to pass to the command.";
       };
 
       env = mkOption {
         type = types.attrsOf types.str;
-        default = {};
+        default = serverDefaults.env;
         description = "Static environment variables baked into the wrapper script.";
       };
 
       envFiles = mkOption {
         type = types.attrsOf types.str;
-        default = {};
+        default = serverDefaults.envFiles;
         description = "Env vars resolved from files at runtime. Key = var name, value = file path.";
       };
 
       inheritEnvironment = mkOption {
         type = types.bool;
-        default = false;
+        default = serverDefaults.inheritEnvironment;
         description = ''
           false: the wrapper starts the server from an empty environment plus
           `baseEnvironment`, `passEnvironment`, and the server's own `env` and
@@ -125,19 +153,19 @@ in rec {
 
       passEnvironment = mkOption {
         type = types.listOf types.str;
-        default = [];
+        default = serverDefaults.passEnvironment;
         description = "Extra variable names passed through from the launching environment when inheritEnvironment = false.";
       };
 
       package = mkOption {
         type = types.nullOr types.package;
-        default = null;
+        default = serverDefaults.package;
         description = "Nix package providing the binary. Command is resolved relative to this.";
       };
 
       description = mkOption {
         type = types.str;
-        default = "";
+        default = serverDefaults.description;
         description = "Human-readable description of what this server provides.";
       };
 
@@ -229,15 +257,15 @@ in rec {
 
   # The names a clean-environment wrapper passes to the server.
   mcpAllowedEnvironment = server:
-    unique (baseEnvironment ++ (server.passEnvironment or [])
-      ++ attrNames (server.env or {}) ++ attrNames (server.envFiles or {}));
+    unique (baseEnvironment ++ (server.passEnvironment or serverDefaults.passEnvironment)
+      ++ attrNames (server.env or serverDefaults.env) ++ attrNames (server.envFiles or serverDefaults.envFiles));
 
   # The wrapper body, pure so it can be tested without pkgs. `envBin` is the
   # absolute path of a coreutils `env`.
   mkMcpWrapperText = { envBin, caBundle ? null }: name: server: let
     cmd = _mkCommandPath server;
 
-    clean = !(server.inheritEnvironment or false);
+    clean = !(server.inheritEnvironment or serverDefaults.inheritEnvironment);
 
     trustDefaults = optionalString (clean && caBundle != null) ''
       export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${caBundle}}"
@@ -248,11 +276,11 @@ in rec {
       if [ -f ${escapeShellArg path} ]; then
         export ${var}="$(cat ${escapeShellArg path})"
       fi
-    '') (server.envFiles or {}));
+    '') (server.envFiles or serverDefaults.envFiles));
 
     staticExports = concatStringsSep "\n" (mapAttrsToList (var: val: ''
       export ${var}=${escapeShellArg val}
-    '') (server.env or {}));
+    '') (server.env or serverDefaults.env));
 
     cleanEnv = concatStringsSep " " (map (var: ''''${${var}+"${var}=''$${var}"}'')
       (mcpAllowedEnvironment server));
@@ -270,8 +298,8 @@ in rec {
   mkMcpWrapper = pkgs: name: server: let
     cmd = _mkCommandPath server;
 
-    needsWrapper = (server.envFiles or {}) != {} || (server.env or {}) != {}
-      || !(server.inheritEnvironment or false);
+    needsWrapper = (server.envFiles or serverDefaults.envFiles) != {} || (server.env or serverDefaults.env) != {}
+      || !(server.inheritEnvironment or serverDefaults.inheritEnvironment);
 
     script = pkgs.writeShellScript "mcp-${name}"
       (mkMcpWrapperText {
@@ -291,7 +319,7 @@ in rec {
     # becomes a rebuild failure naming the server. Only when `package` is set:
     # a bare `command` is resolved from the consumer's PATH at RUN time, which
     # is a different promise and not ours to check.
-    else if (server.package or null) == null then script
+    else if (server.package or serverDefaults.package) == null then script
     else
       pkgs.runCommand "mcp-${name}" { } ''
         if [ ! -x ${escapeShellArg cmd} ]; then
@@ -314,16 +342,16 @@ in rec {
   # Example:
   #   resolved = mcpHelpers.mkResolvedServers pkgs cfg.mcp.servers;
   mkResolvedServers = pkgs: servers: let
-    enabled = filterAttrs (_: s: s.enable or true) servers;
+    enabled = filterAttrs (_: s: s.enable or serverDefaults.enable) servers;
   in mapAttrs (name: server:
-    if (server.transport or "stdio") == "http" then
-      assert (server.url or null) != null
+    if (server.transport or serverDefaults.transport) == "http" then
+      assert (server.url or serverDefaults.url) != null
         || throw "mcp server ${name}: transport = \"http\" needs `url`";
       { type = "http"; inherit (server) url; }
-      // optionalAttrs ((server.headers or {}) != {}) { inherit (server) headers; }
-      // optionalAttrs ((server.headersHelper or null) != null) { inherit (server) headersHelper; }
+      // optionalAttrs ((server.headers or serverDefaults.headers) != {}) { inherit (server) headers; }
+      // optionalAttrs ((server.headersHelper or serverDefaults.headersHelper) != null) { inherit (server) headersHelper; }
     else
-      assert (server.command or "") != ""
+      assert (server.command or serverDefaults.command) != ""
         || throw "mcp server ${name}: transport = \"stdio\" needs `command`";
       let
         wrapper = mkMcpWrapper pkgs name server;
@@ -331,7 +359,7 @@ in rec {
       in {
         type = "stdio";
         command = if wrapper != null then "${wrapper}" else directCmd;
-        args = if wrapper != null then [] else (server.args or []);
+        args = if wrapper != null then [] else (server.args or serverDefaults.args);
       }) enabled;
 
   # ─── Per-Agent Filtering ───────────────────────────────────────────
