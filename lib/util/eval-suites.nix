@@ -275,6 +275,10 @@ let
     # production while a deepSeq-ing suite reports it green.
     # One gen pin (lib/build/gen-pin.json), no second pin under lib/build/,
     # and no workflow running gen main.
+    "build/rust/workspace-variants" = {
+      min = 2;
+      verdict = fromPassedTotal (import ../build/rust/workspace-variants-gate.nix { inherit lib; });
+    };
     "util/gen-pin" = {
       min = 2;
       verdict = fromPassedTotal (import ../util/gen-pin-gate.nix { inherit lib; });
