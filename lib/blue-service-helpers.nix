@@ -27,6 +27,7 @@
       intervalSeconds,
       environment ? { },
       label ? "io.pleme.${name}",
+      watchPaths ? [ ],
     }:
     {
       launchd.daemons.${name}.serviceConfig = {
@@ -37,7 +38,8 @@
         EnvironmentVariables = environment;
         StandardOutPath = "/var/log/${name}.log";
         StandardErrorPath = "/var/log/${name}.log";
-      };
+      }
+      // lib.optionalAttrs (watchPaths != [ ]) { WatchPaths = watchPaths; };
     };
 
   # NixOS: a oneshot systemd service, started at boot and every interval by a

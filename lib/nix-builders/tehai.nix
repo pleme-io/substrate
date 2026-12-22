@@ -27,6 +27,33 @@ let
       live = "${cfg.stateDir}/machines";
       liveSubstituters = "${cfg.stateDir}/substituters.conf";
       checksSubstituters = cfg.substituters != [ ];
+      requirementOf = url: cfg.substituterRequirements.${url} or null;
+      declaredLine =
+        url:
+        let
+          r = requirementOf url;
+        in
+        if r == null then
+          url
+        else
+          lib.concatStringsSep " " (
+            [
+              url
+              "locality=${r.locality}"
+            ]
+            ++ lib.optional (r.lanPrefixes != [ ]) "lan=${lib.concatStringsSep "," r.lanPrefixes}"
+            ++ lib.optional (r.maxRttMs != null) "max_rtt_ms=${toString r.maxRttMs}"
+            ++ lib.optional (r.maxFetchMs != null) "max_fetch_ms=${toString r.maxFetchMs}"
+          );
+      lanWithoutPrefix = lib.attrNames (
+        lib.filterAttrs (_: r: r.locality == "lan" && r.lanPrefixes == [ ]) cfg.substituterRequirements
+      );
+      unlisted = lib.filter (u: !(lib.elem u cfg.substituters)) (lib.attrNames cfg.substituterRequirements);
+      reloadCommand =
+        if platform == "nixos" then
+          "${pkgs.systemd}/bin/systemctl restart nix-daemon.service"
+        else
+          "/bin/launchctl kickstart -k system/org.nixos.nix-daemon";
       environment = {
         TEHAI_DECLARED = cfg.declaredPath;
         TEHAI_LIVE = live;
@@ -42,6 +69,14 @@ let
         TEHAI_SUBSTITUTERS_LIVE = liveSubstituters;
         TEHAI_SUBSTITUTERS_STATE = "${cfg.stateDir}/substituters.json";
         TEHAI_CURL = if platform == "nixos" then "${pkgs.curl}/bin/curl" else "/usr/bin/curl";
+        TEHAI_DEFAULT_LOCALITY = "any";
+        TEHAI_ROUTE = if platform == "nixos" then "${pkgs.iproute2}/bin/ip" else "/sbin/route";
+        TEHAI_PS = if platform == "nixos" then "${pkgs.procps}/bin/ps" else "/bin/ps";
+        TEHAI_TUNNEL_INTERFACES = lib.concatStringsSep "," cfg.tunnelInterfaces;
+        TEHAI_MAX_RTT_MS = toString cfg.maxRttMs;
+        TEHAI_MAX_FETCH_MS = toString cfg.maxFetchMs;
+      } // lib.optionalAttrs (checksSubstituters && cfg.steerNix && cfg.reloadDaemon) {
+        TEHAI_RELOAD = reloadCommand;
       };
       package = mkBlueProgramPackage {
         name = "tehai";
@@ -54,7 +89,7 @@ let
           main
         '';
         # macOS: /usr/bin/ssh, which reads /etc/ssh/ssh_config like nix does.
-        extraPath = lib.optionals (platform == "nixos") [ pkgs.openssh pkgs.curl ];
+        extraPath = lib.optionals (platform == "nixos") [ pkgs.openssh pkgs.curl pkgs.iproute2 pkgs.procps ];
         env = environment;
       };
     in
@@ -109,6 +144,86 @@ let
             substituter list. Empty: no substituter is checked.
           '';
         };
+        substituterRequirements = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                locality = lib.mkOption {
+                  type = lib.types.enum [
+                    "lan"
+                    "any"
+                  ];
+                  default = "lan";
+                  description = "lan: listed only while reached through a non-tunnel interface inside lanPrefixes and inside the round-trip and narinfo bounds. any: listed while its nix-cache-info answers.";
+                };
+                lanPrefixes = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [ ];
+                  description = "IPv4 prefixes (a.b.c.d/n) the substituter's address must sit in; required for locality lan.";
+                };
+                maxRttMs = lib.mkOption {
+                  type = lib.types.nullOr lib.types.ints.unsigned;
+                  default = null;
+                  description = "This substituter's TCP round-trip bound in milliseconds; null takes maxRttMs.";
+                };
+                maxFetchMs = lib.mkOption {
+                  type = lib.types.nullOr lib.types.ints.unsigned;
+                  default = null;
+                  description = "This substituter's narinfo request bound in milliseconds; null takes maxFetchMs.";
+                };
+              };
+            }
+          );
+          default = { };
+          description = ''
+            The locality each substituter URL must meet, keyed by the URL as
+            listed in `substituters`. A URL with no entry is written bare and
+            checked as locality any (up or down only), as before locality
+            existed.
+          '';
+        };
+        maxRttMs = lib.mkOption {
+          type = lib.types.ints.unsigned;
+          default = 5;
+          description = "A locality lan substituter whose TCP round trip is longer than this many milliseconds is left out.";
+        };
+        maxFetchMs = lib.mkOption {
+          type = lib.types.ints.unsigned;
+          default = 50;
+          description = "A locality lan substituter whose narinfo request takes longer than this many milliseconds is left out.";
+        };
+        tunnelInterfaces = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [
+            "utun"
+            "tailscale"
+            "tun"
+            "ppp"
+            "wg"
+            "ipsec"
+            "gif"
+            "stf"
+            "zt"
+          ];
+          description = "Interface name prefixes that are tunnels: a locality lan substituter routed through one is left out.";
+        };
+        reloadDaemon = lib.mkOption {
+          type = lib.types.bool;
+          default = platform == "darwin";
+          defaultText = lib.literalExpression ''platform == "darwin"'';
+          description = ''
+            Restart nix-daemon when the live substituter set changed since it
+            started and no client is connected. The daemon reads nix.conf and
+            the included fragment only at start, and a client does not
+            forward settings read from a file, so without a restart a changed
+            set reaches substitution only at the next daemon start.
+          '';
+        };
+        watchNetwork = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "On darwin, also run on a network change (launchd WatchPaths on /var/run/resolv.conf, which configd rewrites), not only every interval.";
+        };
         package = lib.mkOption {
           type = lib.types.package;
           readOnly = true;
@@ -119,12 +234,29 @@ let
 
       config = lib.mkIf cfg.enable (lib.mkMerge [
         (if platform == "darwin"
-          then helpers.mkBlueIntervalDarwin { name = "tehai"; inherit package environment; intervalSeconds = cfg.intervalSeconds; }
+          then helpers.mkBlueIntervalDarwin {
+            name = "tehai";
+            inherit package environment;
+            intervalSeconds = cfg.intervalSeconds;
+            watchPaths = lib.optionals (cfg.watchNetwork && checksSubstituters) [ "/var/run/resolv.conf" ];
+          }
           else helpers.mkBlueIntervalNixos { name = "tehai"; inherit package environment; intervalSeconds = cfg.intervalSeconds; })
         { environment.systemPackages = [ package ]; }
+        {
+          assertions = [
+            {
+              assertion = lanWithoutPrefix == [ ];
+              message = "services.tehai.substituterRequirements: locality lan needs lanPrefixes: ${toString lanWithoutPrefix}";
+            }
+            {
+              assertion = unlisted == [ ];
+              message = "services.tehai.substituterRequirements names URLs that services.tehai.substituters does not list: ${toString unlisted}";
+            }
+          ];
+        }
         (lib.mkIf cfg.steerNix { nix.settings.builders = lib.mkForce "@${live}"; })
         (lib.mkIf checksSubstituters {
-          environment.etc."tehai/substituters".text = lib.concatLines cfg.substituters;
+          environment.etc."tehai/substituters".text = lib.concatLines (map declaredLine cfg.substituters);
         })
         (lib.mkIf (cfg.steerNix && checksSubstituters) {
           nix.extraOptions = ''
