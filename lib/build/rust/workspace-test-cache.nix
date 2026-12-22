@@ -50,7 +50,10 @@ let
   normalize = rel:
     let
       parts = lib.filter (p: p != "" && p != ".") (lib.splitString "/" rel);
-      fold = acc: p: if p == ".." then lib.init acc else acc ++ [ p ];
+      fold = acc: p:
+        if p != ".." then acc ++ [ p ]
+        else if acc == [ ] || lib.last acc == ".." then acc ++ [ ".." ]
+        else lib.init acc;
       joined = lib.concatStringsSep "/" (lib.foldl' fold [ ] parts);
     in
     if joined == "" then "." else joined;
@@ -457,6 +460,6 @@ let
     };
 in
 {
-  inherit common lockClosure missingCrates nonRegistryNames membersOf skeletonFiles closureOf mkTestSeed mkMemberTests mkSeedTests checkName checkNameIn crateKey defaultOthers mkMemberChecks testModeOf;
+  inherit common lockClosure missingCrates nonRegistryNames membersOf skeletonFiles closureOf normalize mkTestSeed mkMemberTests mkSeedTests checkName checkNameIn crateKey defaultOthers mkMemberChecks testModeOf;
   inherit (perCrate) declaredSourcesOf graphFile graphApp graphCheck hasCommittedGraph testProfile rustcFlagsFor generatedGraph mkCrateTests graphFresh graphWriter;
 }

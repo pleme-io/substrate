@@ -80,6 +80,12 @@ let
   assertions = [
     { label = "a member's closure reaches the member it names only as a dev-dependency";
       pred = cache.closureOf root "wt-core" == [ "wt-core" "wt-devonly" ]; }
+    { label = "a path dependency outside the workspace root keeps its leading .., so it is no member";
+      pred = let r = builtins.tryEval (cache.normalize "./../iac-forge"); in r.success && r.value == "../iac-forge"; }
+    { label = "a path that climbs past the root twice keeps both ..";
+      pred = let r = builtins.tryEval (cache.normalize "crates/a/../../../x"); in r.success && r.value == "../x"; }
+    { label = "a path that climbs inside the root folds as before";
+      pred = cache.normalize "crates/a/../b" == "crates/b" && cache.normalize "./." == "."; }
     { label = "a member with no path dependency closes over itself alone";
       pred = cache.closureOf root "wt-devonly" == [ "wt-devonly" ]; }
     { label = "the skeleton keeps every member's manifest";
