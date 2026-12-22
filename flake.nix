@@ -278,6 +278,7 @@ EOF2
           blue-lock-tools = import ./lib/tests/blue-lock-tools-test.nix { inherit pkgs; };
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
           go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };
+          go-vendor-hash = (import ./lib/build/go/vendor-hash.nix { inherit pkgs; }).tool;
           kind-run = (kindRunFor system).runner;
         } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           go-module-integration-stores = import ./lib/tests/go-module-integration-stores-test.nix { inherit pkgs system; engine = goModuleEngine; };

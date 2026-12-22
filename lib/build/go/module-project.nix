@@ -326,6 +326,7 @@ let
     {
       inherit lock report packages checks;
       apps.go-private-lock = import ./private-modules-lock-app.nix tools { inherit privateModules; };
+      apps.go-vendor-hash = (import ./vendor-hash.nix { inherit pkgs go; }).app;
       postMerge = rowsAt [ "post_merge" ];
       release = rowsAt [ "release" ];
       devShells.default = goDevenv.mkGoDevShell pkgs {

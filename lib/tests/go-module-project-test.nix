@@ -58,6 +58,7 @@ let
     { what = "the library's ci row is a check"; ok = library.checks ? smoke; }
     { what = "the library lowers every gate it turns on"; ok = lib.all (c: library.checks ? ${c}) [ "lock-fresh" "form" "vet" "test" "lint" "vuln" "generated-words-fresh" "project" ]; }
     { what = "the tool's skipped lint gate has no check"; ok = !(tool.checks ? lint); }
+    { what = "the project offers apps.go-vendor-hash"; ok = tool.apps ? go-vendor-hash && tool.apps.go-vendor-hash.type == "app"; }
     { what = "the tool has one package per binary"; ok = tool.packages ? hello && tool.packages ? bye; }
     { what = "the tool's image is a Linux package only"; ok = (tool.packages ? image-hello-image) == isLinux; }
     { what = "the stale fixture's test gate is off"; ok = !(stale.checks ? test); }
