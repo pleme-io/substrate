@@ -230,6 +230,7 @@
         kataPath = ./lib/kata;
 
         moduleTrio = import ./lib/module-trio.nix { lib = nixpkgs.lib; };
+        systemsLock = import ./lib/systems-lock.nix { lib = nixpkgs.lib; };
 
         # The blue builders (bidamas, programs, projects), taking `blue` as an
         # argument: `blueBuilders.bidamas { lib; runCommand; symlinkJoin; ...; blue }`.

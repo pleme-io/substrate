@@ -16,12 +16,7 @@ let
     ../build/tatara/program-flake.nix
     ../../templates/fleet/flake.nix
   ];
-  off = lib.filter (p: !(lib.elem p systems.linux)) [ "aarch64-linux" ];
-  listed = p: line:
-    let t = lib.trim line; in
-    !(lib.hasPrefix "#" t) && lib.hasInfix ''"${p}"'' t && !(lib.hasPrefix ''"${p}" ='' t);
-  quoted = p: f: lib.any (listed p) (lib.splitString "\n" (builtins.readFile f));
-  offenders = lib.concatMap (p: map (f: "${baseNameOf (dirOf f)}/${baseNameOf f}: ${p}") (lib.filter (quoted p) helpers)) off;
+  offenders = map (o: lib.last (lib.splitString "/lib/" o)) ((import ../systems-lock.nix { inherit lib; }).offenders helpers);
 
   tests = [
     (testHelpers.mkTest "linux-is-declared-once-and-all-is-darwin-then-linux"
