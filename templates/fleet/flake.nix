@@ -24,11 +24,7 @@
   outputs =
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-        "aarch64-darwin"
-      ];
+      systems = inputs.substrate.lib.systems.linux ++ [ "aarch64-darwin" ];
       imports = [
         ./parts/fleet.nix
         ./parts/nixos.nix

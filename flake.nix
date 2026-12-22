@@ -447,6 +447,9 @@ EOF2
           source-policy =
             (import ./lib/build/tests/source-policy-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
 
+          linux-platforms =
+            (import ./lib/tests/linux-platforms-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
+
           rust-sibling-path-dep =
             (import ./lib/build/rust/tests/sibling-path-dep-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
 
@@ -1003,7 +1006,7 @@ EOF2
 
         # Per-system library and overlay exports
         # Consumers access as: substrate.lib.${system}, substrate.rustOverlays.${system}.rust
-        lib = eachSystem (system: let
+        lib = { systems = import ./lib/systems.nix; } // eachSystem (system: let
           rustOverlay = import ./lib/build/rust/overlay.nix;
           pkgs = import nixpkgs {
             inherit system;

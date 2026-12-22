@@ -79,7 +79,7 @@ let
   # Generate the raw flake.nix content string.
   generateFlakeContent = config: let
     nixpkgsRef = config.nixpkgsRef or "github:NixOS/nixpkgs/nixos-25.11";
-    systems = config.systems or ["aarch64-darwin" "x86_64-linux" "aarch64-linux"];
+    systems = config.systems or (["aarch64-darwin"] ++ (import ../systems.nix).linux);
     description = config.description or "Workspace orchestration";
     gems = config.gems or {};
     gemNames = builtins.attrNames gems;

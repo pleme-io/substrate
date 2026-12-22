@@ -34,7 +34,7 @@
   name,
   version,
   src,
-  systems ? [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" "aarch64-linux" ],
+  systems ? [ "aarch64-darwin" "x86_64-darwin" ] ++ (import ../../systems.nix).linux,
   ...
 }:
 flake-utils.lib.eachSystem systems (system:

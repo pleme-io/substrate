@@ -24,7 +24,7 @@
   name,
   self,
   constellation,
-  systems ? ["x86_64-linux" "aarch64-linux" "aarch64-darwin"],
+  systems ? (import ../systems.nix).linux ++ ["aarch64-darwin"],
   shellHookExtra ? "",
   devShellExtras ? [],
 }:

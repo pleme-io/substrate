@@ -276,9 +276,7 @@ in
       name = "blackmatter-foo";
       description = "Foo component";
       shortName = "foo";
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
+      systems = (import ../../systems.nix).linux ++ [
         "x86_64-darwin"
         "aarch64-darwin"
       ];
@@ -446,12 +444,7 @@ in
       app = mineApps.apps."x86_64-linux".default;
     };
     expected = {
-      systems = [
-        "aarch64-darwin"
-        "aarch64-linux"
-        "x86_64-darwin"
-        "x86_64-linux"
-      ];
+      systems = lib.sort (x: y: x < y) ((import ../../systems.nix).all);
       perSystem = [ "default" ];
       app = {
         type = "app";

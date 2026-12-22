@@ -48,9 +48,7 @@
 
   # Optional list of systems to build for. Defaults to the standard
   # pleme-io quartet.
-  systems ? [
-    "x86_64-linux"
-    "aarch64-linux"
+  systems ? (import ../../systems.nix).linux ++ [
     "x86_64-darwin"
     "aarch64-darwin"
   ],

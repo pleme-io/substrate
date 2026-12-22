@@ -34,7 +34,7 @@
 { pkgs, forgeCmd ? (import ../util/versions.nix).forge.run, ociPush ? null }:
 
 let
-  linuxSystems = ["x86_64-linux" "aarch64-linux"];
+  linuxSystems = (import ../systems.nix).linux;
 
   archTag = {
     "x86_64-linux" = "amd64";
