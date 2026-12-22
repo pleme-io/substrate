@@ -221,6 +221,9 @@ let
         && cache.rustcFlagsFor ctRoot "cfg-if" == [ "-C debug-assertions=off" ]; }
     { label = "the per-crate harness compiles with the crate's directory in the checked tree as CARGO_MANIFEST_DIR";
       pred = has "export CARGO_MANIFEST_DIR=/nix/store/" ctPlain.harness.preBuild && lib.hasInfix "/ct-core\n" (builtins.unsafeDiscardStringContext ctPlain.harness.preBuild); }
+    { label = "a member's units are invalidated in cargo's build-dir layout too, so its tests never link the seed's stub library";
+      pred = has "rm -rf \"$CARGO_TARGET_DIR\"/debug/build/wt-core\n" plain.configurePhase
+        && has "rm -rf \"$CARGO_TARGET_DIR\"/debug/build/wt-core\n" copied.configurePhase; }
     { label = "test arguments select the targets of the member's run";
       pred = lib.hasInfix "cargo test --frozen --no-fail-fast -p wt-core --test dev_deps -- " patched.buildPhase; }
   ];

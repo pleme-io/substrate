@@ -386,7 +386,7 @@ let
         runHook preConfigure
         mkdir -p "$CARGO_TARGET_DIR"
         ${seedSetup}
-        ${lib.concatMapStringsSep "\n" (n: "rm -rf \"$CARGO_TARGET_DIR\"/debug/.fingerprint/${n}-*") (allMemberNames root)}
+        ${lib.concatMapStringsSep "\n" (n: "rm -rf \"$CARGO_TARGET_DIR\"/debug/.fingerprint/${n}-*\nrm -rf \"$CARGO_TARGET_DIR\"/debug/build/${n}") (allMemberNames root)}
         export HOME="$TMPDIR/home"
         mkdir -p "$HOME"
         runHook postConfigure
