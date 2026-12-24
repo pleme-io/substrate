@@ -251,10 +251,7 @@ rec {
         # nixpkgs' vendoring from the lockfile: registry crates fetched and
         # checked against the lock's own sha256, git crates by rev. The
         # source-replacement config it writes is what makes `--frozen` work.
-        cargoDeps = pkgs.rustPlatform.importCargoLock {
-          inherit lockFile;
-          allowBuiltinFetchGit = true;
-        };
+        cargoDeps = (import ./vendor-lock.nix { inherit lib; }).vendor pkgs lockFile;
 
         nativeBuildInputs = [
           pkgs.rustPlatform.cargoSetupHook

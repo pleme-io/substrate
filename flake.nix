@@ -517,6 +517,7 @@ EOF2
           rust-test-per-crate-red = rustTestSeed.perCrateRed;
           rust-test-per-crate-patched = rustTestSeed.perCratePatched;
           rust-test-per-crate-build-script = rustTestSeed.perCrateGitBuildScript;
+          rust-test-vendor-two-sources = rustTestSeed.vendorTwoSources;
           rust-test-graph-fresh = rustTestSeed.graphFresh;
           rust-test-graph-stale-red = rustTestSeed.graphStale;
 

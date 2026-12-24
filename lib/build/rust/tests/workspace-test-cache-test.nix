@@ -74,6 +74,11 @@ let
   ctPatches = { root = ctPatchRoot; lockFile = ctPatchRoot + "/cfg-if/Cargo.lock"; crates.cfg-if = "cfg-if"; };
   ctPatched = ctMember { graph = ctPatchRoot + "/Cargo.test.nix"; patches = ctPatches; };
   depNamed = n: c: lib.findFirst (d: d.crateName == n) null c.harness.dependencies;
+  vendorLock = import ../vendor-lock.nix { inherit lib; };
+  buildDepTools = import ../build-dep-tools.nix { inherit lib; };
+  regX = { name = "x"; version = "1.0.0"; source = "registry+r"; checksum = "0"; };
+  regY = regX // { name = "y"; };
+  gitX = { name = "x"; version = "1.0.0"; source = "git+a"; };
   refused = v: !(builtins.tryEval (builtins.deepSeq v v)).success;
 
 
@@ -133,6 +138,15 @@ let
       pred = unrelatedOnly.cargoDeps.drvPath == plain.cargoDeps.drvPath; }
     { label = "the widened vendor dir adds only the registry crates the patched closure lacks, so other lock churn in the patch workspace leaves it in place";
       pred = map (p: p.name) (cache.missingCrates (root + "/Cargo.lock") [ { lockFile = widerLock; roots = [ "wt-devonly" ]; } ]) == [ "itoa" ]; }
+    { label = "one crate version locked from two sources is vendored in two layers, the registry's first";
+      pred = map (map (p: p.source)) (vendorLock.layersOf [ gitX regX regY ]) == [ [ "registry+r" "registry+r" ] [ "git+a" ] ]; }
+    { label = "git sources that share no crate version stay in one layer";
+      pred = lib.length (vendorLock.layersOf [ regY gitX ]) == 1 && lib.length (vendorLock.layersOf [ ]) == 1; }
+    { label = "a lock with no clash keeps nixpkgs' own vendor dir, so no other seed moves";
+      pred = (vendorLock.vendor pkgs (root + "/Cargo.lock")).drvPath
+        == (pkgs.rustPlatform.importCargoLock { lockFile = root + "/Cargo.lock"; allowBuiltinFetchGit = true; }).drvPath; }
+    { label = "a crate whose build script uses tonic-build or prost-build gets protoc, once";
+      pred = buildDepTools.toolsFor [ "tonic-build" "cc" "prost-build" ] == [ "protobuf" ] && buildDepTools.toolsFor [ "cc" ] == [ ]; }
     { label = "a seed for a patch that widens nothing is the plain seed";
       pred = (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; patches = { inherit root; crates = { wt-devonly = "wt-devonly"; }; }; }).drvPath
         == (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; }).drvPath; }

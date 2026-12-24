@@ -147,10 +147,7 @@ let
       ${lib.concatMapStringsSep "\n" line files}
     '';
 
-  vendorOf = pkgs: lockFile: pkgs.rustPlatform.importCargoLock {
-    inherit lockFile;
-    allowBuiltinFetchGit = true;
-  };
+  vendorOf = (import ./vendor-lock.nix { inherit lib; }).vendor;
 
   lockPackages = lockFile: (builtins.fromTOML (builtins.readFile lockFile)).package or [ ];
 

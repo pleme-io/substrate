@@ -117,6 +117,12 @@ in
     expectedBuilderLogEntries = [ "ct_wasm.d`: Permission denied (os error 13)" ];
   };
 
+  vendorTwoSources = cache.mkTestSeed pkgs {
+    root = ./fixtures/vendor-two-sources;
+    name = "two-sources";
+    members = [ "." ];
+  };
+
   graphFresh = cache.graphFresh pkgs { root = ctRoot; name = "ct-e2e"; };
 
   graphStale = pkgs.testers.testBuildFailure' {

@@ -397,6 +397,7 @@ let
   # WHICH crates need WHICH quirks lives in
   # `gen-cargo/src/quirks.rs::REGISTRY` (Rust source of truth).
   quirkApply = import ./quirk-apply.nix { inherit lib; };
+  buildDepTools = import ./build-dep-tools.nix { inherit lib; };
   overrideCompose = import ./crate-override-compose.nix { inherit lib; };
   sourcePolicy = import ../source-policy.nix { inherit lib; };
   # I2 corollary — the host tree's resolve section (see `hostBuildSection`).
@@ -1212,9 +1213,11 @@ let
         # `argsPrefixed.nativeBuildInputs` with real derivations — true
         # today (no spec field, no override does), so the quirk fold's
         # accumulated list is string-only end to end.
+        toolNames = lib.unique ((quirkAttrs.nativeBuildInputs or [ ])
+          ++ buildDepTools.toolsFor (map (d: spec.crates.${d.package_key}.name) deps.build));
         args = argsPrefixed // quirkAttrs // (
-          lib.optionalAttrs (quirkAttrs ? nativeBuildInputs) {
-            nativeBuildInputs = map (n: hostPkgs.${n}) quirkAttrs.nativeBuildInputs;
+          lib.optionalAttrs (toolNames != [ ]) {
+            nativeBuildInputs = map (n: hostPkgs.${n}) toolNames;
           }
         );
         # ── propagatedBuildInputs gap-fill ──────────────────────────

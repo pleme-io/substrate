@@ -1,0 +1,11 @@
+[package]
+name = "two-sources"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+registry-hayai = { package = "hayai", version = "=0.1.4" }
+git-hayai = { package = "hayai", git = "https://github.com/pleme-io/hayai", rev = "86d0bb5ee94f5c10cd81f22fb04d0dc1a21d4737" }
+
+[workspace]
