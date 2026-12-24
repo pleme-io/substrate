@@ -449,15 +449,8 @@ let
   binaries = builtins.mapAttrs mkBinary targets;
 
   # Native binary (matches host system)
-  nativeTarget =
-    if system == "aarch64-darwin" then "aarch64-apple-darwin"
-    else if system == "x86_64-darwin" then "x86_64-apple-darwin"
-    # Reads `linuxAbi` rather than restating "musl": the native target and the
-    # target matrix are the same decision, and writing it twice is how the
-    # default output would end up static while the release asset was glibc.
-    else if system == "x86_64-linux" then "x86_64-unknown-linux-${linuxAbi}"
-    else if system == "aarch64-linux" then "aarch64-unknown-linux-${linuxAbi}"
-    else throw "Unsupported system: ${system}";
+  variantAbi = import ./variant-abi.nix { inherit (hostPkgs) lib; };
+  nativeTarget = variantAbi.nativeTriple system linuxAbi;
 
   nativeBinary = binaries.${nativeTarget};
 
@@ -499,7 +492,12 @@ let
     else if targets ? ${variantName} then
       throw "substrate/rust-release (${toolName}): variant `${variantName}` collides with the target triple of the same name."
     else
-      wrapWithRuntimeGen (mkBinary nativeTarget (targets.${nativeTarget} // { inherit (variant) specFile; }))
+      let
+        abi = variantAbi.resolve { inherit toolName variantName variant; toolAbi = linuxAbi; };
+        variantTargets = if abi == linuxAbi then targets else mkTargets abi;
+        variantNative = variantAbi.nativeTriple system abi;
+      in
+      wrapWithRuntimeGen (mkBinary variantNative (variantTargets.${variantNative} // { inherit (variant) specFile; }))
   ) variants;
 
   # ============================================================================

@@ -279,6 +279,10 @@ let
       min = 2;
       verdict = fromPassedTotal (import ../build/rust/workspace-variants-gate.nix { inherit lib; });
     };
+    "build/rust/variant-abi" = {
+      min = 9;
+      verdict = fromPassedTotal (import ../build/rust/variant-abi-gate.nix { inherit lib; });
+    };
     "util/gen-pin" = {
       min = 2;
       verdict = fromPassedTotal (import ../util/gen-pin-gate.nix { inherit lib; });
