@@ -111,6 +111,10 @@ let
     { label = "a seed over plain nixpkgs builds with nixpkgs' cargo and rustc";
       pred = let p = import <nixpkgs> { }; inputs = (cache.common p { lockFile = root + "/Cargo.lock"; }).nativeBuildInputs;
       in lib.elem p.rustc inputs && lib.elem p.cargo inputs; }
+    { label = "cargo builds no wider than the cores nix allots";
+      pred = lib.all (c: has "export CARGO_BUILD_JOBS=\"\${CARGO_BUILD_JOBS:-$NIX_BUILD_CORES}\"" c.postPatch)
+          [ plain copied patched (cache.mkTestSeed pkgs { inherit root; name = "wt"; members = [ "wt-core" ]; }) ]
+        && (memberWith { env = { CARGO_BUILD_JOBS = "2"; }; }).drvAttrs.CARGO_BUILD_JOBS == "2"; }
     { label = "a member's check runs every test binary, so one red run names every failing one";
       pred = lib.all (c: lib.hasInfix "cargo test --frozen --no-fail-fast -p " c.buildPhase)
         (lib.attrValues (cache.mkMemberChecks (import <nixpkgs> { }) { inherit root; name = "fixture"; }).checks); }

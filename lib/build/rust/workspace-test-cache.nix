@@ -240,6 +240,7 @@ let
           --replace-fail 'directory = "cargo-vendor-dir"' 'directory = "${cargoDeps}"'
         export CARGO_HOME="$TMPDIR/cargo-home"
         mkdir -p "$CARGO_HOME"
+        export CARGO_BUILD_JOBS="''${CARGO_BUILD_JOBS:-$NIX_BUILD_CORES}"
       '';
     };
 
