@@ -209,6 +209,20 @@ let
         }
       );
 
+  # Workspace inheritance (`<field>.workspace = true` → the root
+  # manifest's [workspace.package].<field>) for the fields read here as
+  # strings. Unresolvable inheritance drops the field (downstream `or`
+  # fallbacks handle absence).
+  inheritedFix = pkg: field:
+    let v = pkg.${field} or null;
+    in
+      if builtins.isAttrs v && (v.workspace or false) then
+        let w = ((cargoToml.workspace or { }).package or { }).${field} or null;
+        in if w == null then removeAttrs pkg [ field ] else pkg // { ${field} = w; }
+      else pkg;
+  withInherited = pkg:
+    builtins.foldl' inheritedFix pkg [ "version" "repository" "description" ];
+
   # Synthesize the MINIMAL spec shape this file consults. The full
   # spec (with crates, target_resolves, etc.) is built by
   # `lockfile-builder.nix` via IFD; this fallback only needs the
@@ -222,7 +236,7 @@ let
       # For the trivial single-package case, the manifest's [package]
       # IS the member.
       singlePackage = cargoToml ? package;
-      pkg = cargoToml.package or null;
+      pkg = if singlePackage then withInherited cargoToml.package else null;
       packageName = if pkg != null then pkg.name else "unknown-package";
     in
       if singlePackage then {
@@ -291,21 +305,9 @@ let
         if tomlPath != null && pathExists tomlPath
         then builtins.fromTOML (readFile tomlPath)
         else null;
-      # Workspace inheritance (`<field>.workspace = true` → the root
-      # manifest's [workspace.package].<field>) for the fields
-      # plemeMetaForToml consumes as strings. Unresolvable inheritance
-      # drops the field (downstream `or` fallbacks handle absence).
-      inheritedFix = pkg: field:
-        let v = pkg.${field} or null;
-        in
-          if builtins.isAttrs v && (v.workspace or false) then
-            let w = ((cargoToml.workspace or { }).package or { }).${field} or null;
-            in if w == null then removeAttrs pkg [ field ] else pkg // { ${field} = w; }
-          else pkg;
     in
       if toml != null && toml ? package
-      then plemeMetaForToml toml
-        (builtins.foldl' inheritedFix toml.package [ "repository" "description" ])
+      then plemeMetaForToml toml (withInherited toml.package)
       else null;
 
   meta = spec.flake_metadata.${pickedMember}

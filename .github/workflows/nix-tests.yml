@@ -446,6 +446,9 @@ jobs:
       - name: checks.rust-library-virtual-workspace (lib/build/rust — rustLibrary builds a virtual-workspace member by name)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-library-virtual-workspace'
 
+      - name: checks.rust-workspace-root-crate (lib/build/rust — a root crate may inherit its version from the workspace)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-root-crate'
+
       - name: checks.duckdb (lib — duckdb helper suite)
         run: nix build --no-link -L '.#checks.x86_64-linux.duckdb'
 

@@ -461,6 +461,13 @@ EOF2
               inherit nixpkgs system;
             }).asCheck pkgs;
 
+          rust-workspace-root-crate =
+            (import ./lib/build/rust/tests/workspace-root-crate-test.nix {
+              inherit (nixpkgs) lib;
+              inherit system;
+              rustTool = self.rust.tool;
+            }).asCheck pkgs;
+
           # ── CLAUDE.md stays loadable (≤ 40,000 bytes) ───────────────────
           # Measured before the split: 84,727 B, so the file loaded nowhere.
           # NOT VACUOUS: `over-limit-throws` in the gate's own suite.

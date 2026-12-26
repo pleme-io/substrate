@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+repository = "https://github.com/pleme-io/workspace-root-fixture"
+
+[package]
+name = "workspace-root-fixture"
+version = { workspace = true }
+edition = { workspace = true }
+repository = { workspace = true }
