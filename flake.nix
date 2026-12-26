@@ -276,7 +276,7 @@ EOF2
           # toolchain and refuses what it cannot work without.
           blue-builders = import ./lib/tests/blue-builders-test.nix { inherit pkgs; };
           blue-project = import ./lib/tests/blue-project-test.nix { inherit pkgs; };
-          spec-check = import ./lib/tests/spec-check-test.nix { inherit pkgs nixpkgs system; };
+          spec-check = import ./lib/tests/spec-check-test.nix { inherit pkgs nixpkgs system; rustTool = self.rust.tool; };
           blue-lock-tools = import ./lib/tests/blue-lock-tools-test.nix { inherit pkgs; };
           blue-toolchain = import ./lib/tests/blue-toolchain-test.nix { inherit pkgs; };
           go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };

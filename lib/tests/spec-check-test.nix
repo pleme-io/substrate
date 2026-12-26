@@ -1,4 +1,4 @@
-{ pkgs, nixpkgs, system }:
+{ pkgs, nixpkgs, system, rustTool }:
 
 let
   inherit (pkgs) lib;
@@ -10,7 +10,11 @@ let
   } // args);
   names = args: builtins.attrNames (outputs args).checks.${system};
 
+  rustSpec = args: (rustTool ({ src = fixture; } // args)).checks.${system}.spec.drvPath;
+
   facts = {
+    "a build that leaves prose out still checks the spec against all of it" =
+      rustSpec { prose = "excluded"; } == rustSpec { };
     "a repository with a spec gains the check beside its own" = names { src = fixture; } == [ "build" "spec" ];
     "a repository without one gains nothing" = names { src = ./.; } == [ "build" ];
     "a builder that knows no source gains nothing" = names { } == [ "build" ];

@@ -1,0 +1,5 @@
+[package]
+name = "spec-fixture"
+version = "0.1.0"
+edition = "2024"
+repository = "https://github.com/pleme-io/spec-fixture"

@@ -115,7 +115,8 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
-    src = args.src or null;
+    # The spec names prose too, so its check reads the tree the tests read.
+    src = if (args.testSrc or null) != null then args.testSrc else args.src or null;
     extraOutputs = {
       overlays.default = final: prev: {
         ${toolArgs.toolName} = (mkPerSystem final.stdenv.hostPlatform.system).packages.default;
