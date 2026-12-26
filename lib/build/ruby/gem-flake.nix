@@ -53,9 +53,13 @@ let
   };
 in
   (flake-utils.lib.eachSystem systems (system:
-    (import ./gem.nix {
+    (import ../blue/spec-check.nix { }).withSpec {
+      pkgs = nixpkgs.legacyPackages.${system};
+      inherit system;
+      src = self;
+    } ((import ./gem.nix {
       inherit nixpkgs system ruby-nix substrate forge;
     }) {
       inherit self name shellHookExtra devShellExtras;
-    }
+    })
   )) // moduleOutputs

@@ -115,6 +115,7 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    src = args.src or null;
     extraOutputs = {
       overlays.default = final: prev: {
         ${toolArgs.toolName} = (mkPerSystem final.stdenv.hostPlatform.system).packages.default;

@@ -29,9 +29,13 @@
   devShellExtras ? [],
 }:
   flake-utils.lib.eachSystem systems (system:
-    (import ./constellation-platform-infra.nix {
+    (import ../build/blue/spec-check.nix { }).withSpec {
+      pkgs = nixpkgs.legacyPackages.${system};
+      inherit system;
+      src = self;
+    } ((import ./constellation-platform-infra.nix {
       inherit nixpkgs system ruby-nix substrate forge fleet pangea;
     }) {
       inherit self name constellation shellHookExtra devShellExtras;
-    }
+    })
   )

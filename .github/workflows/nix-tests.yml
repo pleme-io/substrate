@@ -351,6 +351,18 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-project'
       - name: checks.blue-toolchain (lib/build/blue/toolchain.nix — the blueToolchain registry concept)
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-toolchain'
+      - name: checks.spec-check (lib/build/blue/spec-check.nix — a repository with a spec is held to it by every builder)
+        run: nix build --no-link -L '.#checks.x86_64-linux.spec-check'
+      - name: checks.blue-lock-tools (lib/build/blue/lock-tools.nix)
+        run: nix build --no-link -L '.#checks.x86_64-linux.blue-lock-tools'
+      - name: checks.eval-suite-build-rust-variant-abi (lib/build/rust/variant-abi.nix)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-variant-abi'
+      - name: checks.eval-suite-build-rust-workspace-variants (lib/build/rust/workspace-release.nix)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-workspace-variants'
+      - name: checks.go-vendor-hash (lib/build/go/vendor-hash.nix)
+        run: nix build --no-link -L '.#checks.x86_64-linux.go-vendor-hash'
+      - name: checks.linux-platforms (the Linux platform table)
+        run: nix build --no-link -L '.#checks.x86_64-linux.linux-platforms'
       - name: checks.go-module-project (lib/build/go/module-project.nix — the Go module engine over its fixtures)
         run: nix build --no-link -L '.#checks.x86_64-linux.go-module-project'
       - name: checks.go-module-integration-stores (lib/build/go/integration-suite.nix — valkey, qdrant, surrealdb and rustfs as PATH binaries of an integration suite)

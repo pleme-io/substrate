@@ -37,4 +37,5 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    src = self;
   }

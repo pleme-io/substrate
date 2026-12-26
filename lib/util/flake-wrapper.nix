@@ -12,17 +12,21 @@
 #   mkFlakeOutputs {
 #     systems = [ "aarch64-darwin" ... ];
 #     mkPerSystem = system: { packages, devShells, apps };
+#     src = ./.;
 #     extraOutputs = { overlays.default = ...; };
 #   }
-{ nixpkgs }: {
+{ nixpkgs, specCheck ? import ../build/blue/spec-check.nix { } }: {
   # Generate standard flake outputs from a per-system builder function.
   #
   # systems: list of system strings
   # mkPerSystem: system -> { packages, devShells, apps }
+  # src: the repository; one holding spec/check.b and spec/shiyou gains
+  #   checks.<system>.spec (lib/build/blue/spec-check.nix)
   # extraOutputs: additional top-level outputs (overlays, modules, etc.)
   mkFlakeOutputs = {
     systems,
     mkPerSystem,
+    src ? null,
     extraOutputs ? {},
   }: let
     eachSystem = f: nixpkgs.lib.genAttrs systems f;
@@ -35,7 +39,8 @@
     devShells = eachSystem (system: (mkPerSystem system).devShells);
     apps = eachSystem (system: (mkPerSystem system).apps);
     checks = eachSystem (system:
-      if perSysHasChecks system then (mkPerSystem system).checks else {}
+      specCheck.checksFor { inherit src system; pkgs = nixpkgs.legacyPackages.${system}; }
+      // (if perSysHasChecks system then (mkPerSystem system).checks else {})
     );
   } // extraOutputs;
 }

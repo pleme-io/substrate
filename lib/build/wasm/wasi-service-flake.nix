@@ -119,6 +119,7 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    src = self;
     extraOutputs = {
       overlays.default = final: prev: {
         ${serviceName} = (mkPerSystem final.stdenv.hostPlatform.system).packages.default;

@@ -42,9 +42,13 @@
   mutatingVerbs ? {},
 }:
   flake-utils.lib.eachSystem systems (system:
-    (import ./pangea-infra.nix {
+    (import ../build/blue/spec-check.nix { }).withSpec {
+      pkgs = nixpkgs.legacyPackages.${system};
+      inherit system;
+      src = self;
+    } ((import ./pangea-infra.nix {
       inherit nixpkgs system ruby-nix substrate forge;
     }) {
       inherit self name shellHookExtra devShellExtras mutatingVerbs;
-    }
+    })
   )

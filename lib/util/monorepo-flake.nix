@@ -92,6 +92,10 @@ flake-utils.lib.eachSystem systems (system: let
   apps      = filterNulls (lib.mapAttrs (_: o: getApp      o "default") subToolOutputs);
   devShells = filterNulls (lib.mapAttrs (_: o: getDevShell o "default") subToolOutputs);
 
-  baseOutputs = { inherit packages apps devShells; };
+  baseOutputs = (import ../build/blue/spec-check.nix { }).withSpec {
+    pkgs = nixpkgs.legacyPackages.${system};
+    inherit system;
+    src = self;
+  } { inherit packages apps devShells; };
 in
   baseOutputs // (extraOutputs { inherit system packages apps devShells subToolOutputs; }))

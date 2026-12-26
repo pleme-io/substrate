@@ -163,6 +163,7 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    src = self;
     extraOutputs = {
       overlays.default = final: prev: {
         ${name} = (mkPerSystem final.stdenv.hostPlatform.system).packages.default;

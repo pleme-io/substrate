@@ -354,7 +354,13 @@ let
               })
             );
           in
-          moduleChecks // (extraChecks pkgs)
+          (import ../build/blue/spec-check.nix { }).checksFor {
+            inherit pkgs;
+            system = pkgs.stdenv.hostPlatform.system;
+            src = args.self;
+          }
+          // moduleChecks
+          // (extraChecks pkgs)
         );
       };
 

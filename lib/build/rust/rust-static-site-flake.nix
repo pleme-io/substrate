@@ -108,4 +108,4 @@ let
     };
   };
 in
-  flakeWrapper.mkFlakeOutputs { inherit systems mkPerSystem; }
+  flakeWrapper.mkFlakeOutputs { inherit systems mkPerSystem; src = self; }

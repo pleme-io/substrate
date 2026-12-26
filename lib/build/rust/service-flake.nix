@@ -75,6 +75,7 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    src = self;
     extraOutputs =
       (if moduleDir != null then {
         homeManagerModules.default = import (self + "/module") {

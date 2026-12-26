@@ -111,7 +111,7 @@
         };
       } else {};
 
-    in {
+    in (import ../build/blue/spec-check.nix { }).withSpec { inherit pkgs system; src = self; } {
       inherit (base) devShells;
       apps = base.apps // rendererApps // proverApps;
     }

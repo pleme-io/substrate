@@ -310,7 +310,9 @@ let
         // lib.optionalAttrs on.vuln { inherit vuln; }
         // loweredChecks
         // lib.optionalAttrs (suite != null) { integration = integrationCheck; };
-      premerge = disjoint "check" (gateChecks // generatedFresh // imageChecks) (rowsAt [ "push" "ci" ]);
+      specChecks = (import ../blue/spec-check.nix { }).checksFor { inherit system src; pkgs = tools; };
+
+      premerge = disjoint "check" (gateChecks // generatedFresh // imageChecks // specChecks) (rowsAt [ "push" "ci" ]);
 
       report = moduleLock.reportWith lowered lock;
       reportFile = tools.writeText "${lock.name}-project-report.json" (builtins.toJSON report);

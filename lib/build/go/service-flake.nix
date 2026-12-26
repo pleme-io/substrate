@@ -269,4 +269,6 @@ in
   packages = nixpkgs.lib.genAttrs systems (s: (forSystem s).packages);
   apps     = nixpkgs.lib.genAttrs systems (s: (forSystem s).apps);
   devShells = nixpkgs.lib.genAttrs systems (s: (forSystem s).devShells);
+  checks = nixpkgs.lib.genAttrs systems (system:
+    (import ../blue/spec-check.nix { }).checksFor { inherit system src; pkgs = nixpkgs.legacyPackages.${system}; });
 }

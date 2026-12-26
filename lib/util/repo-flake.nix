@@ -383,9 +383,9 @@ flake-utils.lib.eachDefaultSystem (system: let
     }
     else {};
 
-in buildOutput // {
+in (import ../build/blue/spec-check.nix { }).withSpec { inherit pkgs system; src = self; } (buildOutput // {
   devShells.default = pkgs.mkShellNoCC {
     packages = devPackages ++ (map (p: if builtins.isString p then pkgs.${p} else p) extraDevPackages);
   };
   apps = lifecycleApps;
-})
+}))

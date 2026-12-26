@@ -47,6 +47,7 @@ flake-utils.lib.eachSystem systems (system:
       default = pkg;
       ${name} = pkg;
     };
+    checks = (import ../blue/spec-check.nix { }).checksFor { inherit pkgs system src; };
     apps = {
       lint = {
         type = "app";

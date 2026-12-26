@@ -195,6 +195,7 @@ let
 in
   flakeWrapper.mkFlakeOutputs {
     inherit systems mkPerSystem;
+    inherit src;
     extraOutputs = {
       # Expose every workspace binary on the overlay (final.<binName>). Unlike
       # packages, the overlay omits `default` — `pkgs.default` is not a thing.

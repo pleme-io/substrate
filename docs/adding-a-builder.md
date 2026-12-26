@@ -54,6 +54,17 @@ and returns a function or attribute set:
 }
 ```
 
+### The spec check
+
+A repository with `spec/check.b` and `spec/shiyou` gets `checks.<system>.spec` from its builder, with nothing to declare.
+
+| The builder makes its outputs with | Do |
+|---|---|
+| `lib/util/flake-wrapper.nix` | pass `src` to `mkFlakeOutputs` |
+| anything else | wrap one system's outputs in `withSpec { pkgs; system; src; }` of `lib/build/blue/spec-check.nix`, or add `checksFor` to its `checks` |
+
+A repository without `spec/` is left as it was. The proof is `checks.x86_64-linux.spec-check`.
+
 ### Naming conventions
 
 | Pattern type | File name | Export name |
