@@ -28,11 +28,18 @@ let
     chmod -R u+w $out
     substituteInPlace $out/src/lib.rs --replace-fail it_rains it_pours
   '';
+  stale = pkgs.runCommand "spec-page-stale" { } ''
+    cp -r ${fixture} $out
+    chmod -R u+w $out
+    cp ${pkgs.writeText "page.b" "test \"the page is the spec\"\n  assert 1 == 2\nend\n"} $out/spec/page.b
+  '';
+  staleRed = pkgs.testers.testBuildFailure (specCheck.mkSpecCheck ({ inherit pkgs; src = stale; } // specCheck.tools system));
   red = pkgs.testers.testBuildFailure (specCheck.mkSpecCheck ({ inherit pkgs; src = parted; } // specCheck.tools system));
 in
 assert lib.assertMsg (broken == [ ]) "spec-check: ${lib.concatStringsSep "; " broken}";
 pkgs.runCommand "spec-check-test" { } ''
   grep -q "the spec and the code agree; 0 owed" ${(outputs { src = fixture; }).checks.${system}.spec}
   grep -q "no test holds the promise: rain falls (wanted: it rains)" ${red}/testBuildFailure.log
+  grep -q "1 failed" ${staleRed}/testBuildFailure.log
   touch $out
 ''

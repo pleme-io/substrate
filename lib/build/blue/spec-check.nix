@@ -30,7 +30,7 @@ rec {
         SPEC_ROOT = "${src}";
       } ''
       cd ${src}
-      find spec/shiyou spec/check.b -name '*.b' -print0 | xargs -0 -n1 ${blue}/bin/blue test
+      find spec -name '*.b' -print0 | xargs -0 -n1 ${blue}/bin/blue test
       ${blue}/bin/blue run spec/check.b | tee $out
     '';
 
