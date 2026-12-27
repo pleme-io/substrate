@@ -9,6 +9,7 @@ let
   x86 = build { };
   arm = build { target = "aarch64-unknown-linux-gnu"; };
   gui = build { gui = true; };
+  inherited = build { root = ./fixtures/workspace-root-crate; };
   named = build { binary = "other"; package = "rt-single"; features = "a b"; noDefaultFeatures = true; };
 
   assertions = [
@@ -22,6 +23,8 @@ let
       pred = named.cargoBuildFlags == [ "--bin" "other" "-p" "rt-single" ]; }
     { label = "space-separated features become the feature list, and no-default-features carries";
       pred = named.buildFeatures == [ "a" "b" ] && named.buildNoDefaultFeatures; }
+    { label = "a root crate may inherit its version from [workspace.package]";
+      pred = inherited.version == (lib.importTOML ./fixtures/workspace-root-crate/Cargo.toml).workspace.package.version; }
     { label = "a GUI crate builds against glibc";
       pred = gui.passthru.abi == "gnu" && gui.passthru.triple == "x86_64-unknown-linux-gnu"; }
     { label = "a GUI binary is re-pointed at the system loader and carries no store rpath";

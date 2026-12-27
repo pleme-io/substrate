@@ -259,7 +259,7 @@ let
       verdict = fromPassedTotal (import ./tests/sdlc-parts-test.nix);
     };
     "build/rust/rust-binary" = {
-      min = 9;
+      min = 10;
       verdict = fromPassedTotal (import ../build/rust/tests/rust-binary-test.nix);
     };
     "build/rust/cargo-nix-tie" = {

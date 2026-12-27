@@ -706,7 +706,7 @@ jobs:
       - name: build/rust/tests/rust-test-checks-test.nix (27 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-rust-test-checks'
 
-      - name: build/rust/tests/rust-binary-test.nix (9 assertions)
+      - name: build/rust/tests/rust-binary-test.nix (10 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-rust-binary'
 
       - name: lib/util/tests/sdlc-parts-test.nix (8 assertions)

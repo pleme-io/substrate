@@ -57,7 +57,9 @@ let
 in
 rustPlatform.buildRustPackage {
   pname = bin;
-  version = manifest.package.version or (manifest.workspace.package.version or "0");
+  version =
+    let own = manifest.package.version or null;
+    in if lib.isString own then own else manifest.workspace.package.version or "0";
   src = lib.cleanSource r;
   cargoLock = {
     lockFile = r + "/Cargo.lock";
