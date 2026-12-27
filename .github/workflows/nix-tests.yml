@@ -355,6 +355,8 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.spec-check'
       - name: checks.blue-lock-tools (lib/build/blue/lock-tools.nix)
         run: nix build --no-link -L '.#checks.x86_64-linux.blue-lock-tools'
+      - name: checks.eval-suite-build-rust-toolchain-systems (lib/build/rust/toolchain-systems.nix)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-toolchain-systems'
       - name: checks.eval-suite-build-rust-variant-abi (lib/build/rust/variant-abi.nix)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-rust-variant-abi'
       - name: checks.eval-suite-build-rust-workspace-variants (lib/build/rust/workspace-release.nix)

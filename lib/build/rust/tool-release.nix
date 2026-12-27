@@ -121,7 +121,8 @@
   nixpkgsLib = nixpkgs.lib or (import "${nixpkgs}/lib");
 
   x86_64DarwinInstantiates =
-    builtins.compareVersions nixpkgsLib.trivial.release "26.11" < 0;
+    builtins.compareVersions nixpkgsLib.trivial.release "26.11" < 0
+    && (import ./toolchain-systems.nix { inherit fenix; }).serves "x86_64-darwin";
 
   # Darwin target pkgs MUST use the same fenix toolchain as hostPkgs.
   # On native darwin (target arch == host arch — the common case for

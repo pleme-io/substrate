@@ -114,7 +114,8 @@ let
   };
 in
   flakeWrapper.mkFlakeOutputs {
-    inherit systems mkPerSystem;
+    inherit mkPerSystem;
+    systems = (import ./toolchain-systems.nix { fenix = (import ./fenix-resolve.nix { inherit fenix fenixFromSubstrate; src = args.src or null; }); }).among systems;
     # The spec names prose too, so its check reads the tree the tests read.
     src = if (args.testSrc or null) != null then args.testSrc else args.src or null;
     extraOutputs = {

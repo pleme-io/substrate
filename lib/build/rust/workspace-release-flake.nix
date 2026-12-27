@@ -94,7 +94,8 @@ let
   };
 in
   flakeWrapper.mkFlakeOutputs {
-    inherit systems mkPerSystem;
+    inherit mkPerSystem;
+    systems = (import ./toolchain-systems.nix { fenix = (import ./fenix-resolve.nix { inherit fenix fenixFromSubstrate; src = args.src or null; }); }).among systems;
     src = args.src or null;
     extraOutputs = {
       overlays.default = final: prev: {
