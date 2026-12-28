@@ -43,7 +43,7 @@ lib/
     swift/          overlay, bootstrap, sdk-helpers
     typescript/     tool, library, library-flake
     ruby/           config, build, gem, gem-flake, scaffold: ruby-gem
-    python/         package, uv
+    python/         project, project-flake, package, uv
     dotnet/         build
     java/           maven
     wasm/           build (Yew/WASM with wasm-bindgen + wasm-opt)
@@ -364,6 +364,7 @@ in rustService {
 | `mkTypescriptTool` | `build/typescript/tool.nix` | TS CLI tool with pleme-linker |
 | `mkTypescriptPackage` | `build/typescript/library.nix` | TS library package |
 | `mkRubyDockerImage` | `build/ruby/build.nix` | Ruby Docker image |
+| `mkPythonProject` | `build/python/project.nix` | The entry for a Python repository: packages, checks, apps, dev shell and a hardened service image, from its own `uv.lock`. As a flake: `substrate.python.{library,tool,service}` |
 | `mkPythonPackage` | `build/python/package.nix` | Python package builder |
 | `mkUvPythonPackage` | `build/python/uv.nix` | UV + pyproject.toml |
 | `mkDotnetPackage` | `build/dotnet/build.nix` | .NET package builder |

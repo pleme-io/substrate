@@ -1,0 +1,22 @@
+[project]
+name = "measure"
+version = "0.3.0"
+description = "Lengths that keep their unit"
+requires-python = ">=3.13"
+dependencies = ["pydantic>=2.12"]
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

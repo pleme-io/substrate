@@ -28,7 +28,7 @@ lib/
 │   ├── swift/                     # overlay, bootstrap, sdk-helpers
 │   ├── typescript/                # tool, library, library-flake
 │   ├── ruby/                      # config, build, gem, gem-flake
-│   ├── python/                    # package, uv
+│   ├── python/                    # project, project-flake, package, uv
 │   ├── dotnet/                    # build
 │   ├── java/                      # maven
 │   ├── wasm/                      # build

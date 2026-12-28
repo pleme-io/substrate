@@ -1,0 +1,43 @@
+# Complete multi-system flake outputs for a Python project.
+# Wraps project.nix + eachSystem for zero-boilerplate consumer flakes.
+#
+# Usage in a flake (substrate's own nixpkgs):
+#   {
+#     inputs.substrate.url = "github:pleme-io/substrate";
+#     outputs = { self, substrate, ... }: substrate.python.service { src = self; };
+#   }
+#
+# Usage with another nixpkgs:
+#   (import "${substrate}/lib/build/python/project-flake.nix" {
+#     inherit nixpkgs substrate;
+#   }) { src = self; kind = "library"; }
+#
+# Takes every parameter of mkPythonProject, plus:
+#   systems     — default: x86_64-linux, aarch64-linux, aarch64-darwin
+#   perSystem   — pkgs: { } of parameters that hold packages (checkInputs,
+#                 shellPackages, overrides)
+{
+  nixpkgs,
+  substrate,
+}:
+{
+  src,
+  systems ? [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ],
+  perSystem ? _: { },
+  ...
+} @ args:
+let
+  inherit (nixpkgs) lib;
+  flakeWrapper = import ../../util/flake-wrapper.nix { inherit nixpkgs; };
+
+  mkPerSystem = lib.genAttrs systems (system:
+    let
+      pkgs = import nixpkgs { inherit system; };
+    in
+    (substrate.libFor { inherit pkgs system; fenix = substrate.inputs.fenix.packages.${system}; }).mkPythonProject
+      (removeAttrs args [ "systems" "perSystem" ] // perSystem pkgs));
+in
+flakeWrapper.mkFlakeOutputs {
+  inherit systems src;
+  mkPerSystem = system: mkPerSystem.${system};
+}

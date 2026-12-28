@@ -9,7 +9,7 @@
 #     swift/     — overlay
 #     typescript/ — tool, library, library-flake
 #     ruby/      — build, gem, gem-flake
-#     python/    — package, uv
+#     python/    — project, project-flake, package, uv
 #     dotnet/    — build
 #     java/      — maven
 #     wasm/      — build, wasi-overlay, wasi-service, wasi-service-flake, wasi-component
@@ -49,6 +49,9 @@
   goToolchain ? null,
   tataraScript ? null,
   docaPkg ? null,
+  # { uv2nix, pyproject-nix, pyproject-build-systems }: what mkPythonProject
+  # reads a uv.lock with. Forced by nothing else.
+  pythonInputs ? null,
 }: let
   # Import Rust overlay module (always available, doesn't need fenix at import time)
   rustOverlayModule = import ./build/rust/overlay.nix;
@@ -1619,6 +1622,29 @@ in rec {
 
   # Instantiated version (requires pkgs from substrate)
   inherit ((import ./build/go/library-check.nix)) mkGoLibraryCheck mkGoLibraryCheckOverlay;
+
+  # ============================================================================
+  # PYTHON PROJECT BUILDER (from build/python/project.nix)
+  # ============================================================================
+  # The entry for a Python repository: packages, checks, apps, dev shell and,
+  # for a service, a hardened image, from its own uv.lock.
+  #
+  # Usage:
+  #   project = substrateLib.mkPythonProject { src = ./.; kind = "service"; };
+  # or as a whole flake:
+  #   outputs = { self, substrate, ... }: substrate.python.service { src = self; };
+  pythonProjectBuilder = ./build/python/project.nix;
+  pythonProjectFlakeBuilder = ./build/python/project-flake.nix;
+
+  mkPythonProject =
+    if pythonInputs == null then
+      throw "mkPythonProject: pass `pythonInputs` ({ uv2nix, pyproject-nix, pyproject-build-systems }), or take it from substrate.lib.<system> or substrate.libFor"
+    else
+      (import ./build/python/project.nix {
+        inherit pkgs;
+        inherit (pythonInputs) uv2nix pyproject-nix pyproject-build-systems;
+        hardened = ociHardenedModule;
+      }).mkPythonProject;
 
   # ============================================================================
   # PYTHON PACKAGE BUILDER (standalone import path)

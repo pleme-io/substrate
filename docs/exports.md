@@ -19,6 +19,7 @@
 | `mkViteBuild` | `build/web/build.nix` | Vite/React builds |
 | `mkTypescriptToolAuto` | `build/typescript/tool.nix` | Auto-discover TS tool |
 | `mkRubyDockerImage` | `build/ruby/build.nix` | Ruby Docker image |
+| `mkPythonProject` | `build/python/project.nix` | The entry for a Python repository: packages, checks, apps, dev shell and a hardened service image, from its own `uv.lock`. As a flake: `substrate.python.{library,tool,service}` |
 | `mkPythonPackage` | `build/python/package.nix` | Python package builder |
 | `mkUvPythonPackage` | `build/python/uv.nix` | UV + pyproject.toml |
 | `mkDotnetPackage` | `build/dotnet/build.nix` | .NET package builder |

@@ -298,8 +298,14 @@ EOF2
           go-module-project = import ./lib/tests/go-module-project-test.nix { inherit pkgs system; engine = goModuleEngine; };
           go-vendor-hash = (import ./lib/build/go/vendor-hash.nix { inherit pkgs; }).tool;
           kind-run = (kindRunFor system).runner;
+          python-project = import ./lib/tests/python-project-test.nix {
+            inherit pkgs;
+            substrateLib = self.lib.${system};
+            pythonFlake = self.python.service;
+          };
         } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           go-module-integration-stores = import ./lib/tests/go-module-integration-stores-test.nix { inherit pkgs system; engine = goModuleEngine; };
+          python-project-image = (import ./lib/tests/python-project-image-test.nix { inherit pkgs; substrateLib = self.lib.${system}; }).check;
           rustfs-smoke = import ./lib/packages/tests/rustfs-smoke.nix {
             inherit pkgs;
             inherit (packagesPkgsFor system) rustfs;
@@ -1048,6 +1054,7 @@ EOF2
           goToolchain = goToolchainFor system;
           tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
           docaPkg = self.packages.${system}.oci-push;
+          pythonInputs = inputs;
         } // (let
           callablePath = import ./lib/util/callable-path.nix;
           perSystemPackage = shape: { src, pkgs ? null, name ? null, ... } @ args:
@@ -1133,6 +1140,7 @@ EOF2
         rustToolReleaseFlakeBuilder = ./lib/build/rust/tool-release-flake.nix;
         rustToolImageFlakeBuilder = ./lib/build/rust/tool-image-flake.nix;
         rustLibraryFlakeBuilder = ./lib/build/rust/library-flake.nix;
+        pythonProjectFlakeBuilder = ./lib/build/python/project-flake.nix;
         zigToolReleaseFlakeBuilder = ./lib/build/zig/tool-release-flake.nix;
 
         # Go release-flake builders (peers of the rust* family; also surfaced
@@ -1420,6 +1428,11 @@ EOF2
           sql-apply-image = import ./lib/build/sql-apply-image.nix {
             pkgs = import nixpkgs { inherit system; };
           };
+        } // nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasSuffix "-linux" system) {
+          python-project-image-vm = (import ./lib/tests/python-project-image-test.nix {
+            pkgs = import nixpkgs { inherit system; };
+            substrateLib = self.lib.${system};
+          }).vm;
         });
 
         # Sibling ecosystem surfaces. Same shape as `rust` — every
@@ -1450,6 +1463,9 @@ EOF2
           service   = shapeStub "service";
           binary    = shapeStub "binary";
         };
+
+        python = nixpkgs.lib.genAttrs [ "library" "tool" "service" ] (kind: args:
+          import ./lib/build/python/project-flake.nix { inherit nixpkgs; substrate = self; } (args // { inherit kind; }));
 
         ruby = let
           shapeStub = shape: _args:
@@ -1495,9 +1511,10 @@ EOF2
           goToolchain ? null,
           tataraScript ? inputs.tatara-lisp.packages.${system}.tatara-script,
           docaPkg ? self.packages.${system}.oci-push,
+          pythonInputs ? inputs,
         }:
           import ./lib {
-            inherit pkgs system crate2nix fenix forge goToolchain tataraScript docaPkg;
+            inherit pkgs system crate2nix fenix forge goToolchain tataraScript docaPkg pythonInputs;
           };
       };
     };
