@@ -24,7 +24,9 @@
 #   groups           — dependency-groups of the test environment (default: null, all)
 #   script           — entry of [project.scripts] to run (default: the project's
 #                      name, or the only script)
-#   checks           — { ruff, format, pyright, pytest, lock } booleans (default: true)
+#   checks           — { ruff, format, pyright, pytest, lock, scan } booleans
+#                      (default: true); scan is the CVE gate of the image, so
+#                      only a service on Linux has it
 #   pyrightMode      — "off", "basic", "standard" or "strict" (default: "strict")
 #   pytestArgs       — extra pytest arguments (default: [])
 #   checkInputs      — packages the tests need on PATH (default: [])
@@ -39,17 +41,21 @@
 #     labels         — OCI labels (default: {})
 #     sourceRepo     — "<owner>/<name>" the image is built from (default: null)
 #     writablePaths  — directories the image's user may write (default: [])
-#     interpreter    — "shell-free" rebuilds CPython without its shell, tests and
-#                      Tk; "project" ships the interpreter of the checks
-#                      (default: "shell-free")
+#     interpreter    — "shell-free" builds the fixed CPython of the CVE catalog
+#                      without its shell, tests and Tk; "project" ships the
+#                      interpreter of the checks (default: "shell-free")
+#     modules        — modules of the standard library the shell-free interpreter
+#                      keeps: "curses", "gdbm", "readline", "sqlite" (default: [])
 #
-# Returns { packages, checks, apps, devShells, pythonSet }.
+# Returns { packages, checks, apps, devShells, pythonSet }, and imagePythonSet
+# for a service on Linux.
 {
   pkgs,
   uv2nix,
   pyproject-nix,
   pyproject-build-systems,
   hardened ? import ../oci/hardened-base.nix { inherit pkgs; },
+  cveGate ? import ../../security/cve-gate.nix { inherit pkgs; },
 }:
 let
   inherit (pkgs) lib;
@@ -64,11 +70,24 @@ let
     else
       defaults // given;
 
-  shellFree = interpreter:
+  runtimePkgs = import ../../security/mk-hardened-pkgs.nix { inherit lib; } {
+    inherit pkgs;
+    mitigations = (import ../../security/cve-profiles.nix).python313;
+  };
+  fixed = interpreter:
+    runtimePkgs."python${lib.replaceStrings [ "." ] [ "" ] interpreter.pythonVersion}_runtime" or interpreter;
+
+  optionalModules = [ "curses" "gdbm" "readline" "sqlite" ];
+  shellFree = modules: interpreter:
     let
-      python = (interpreter.override {
+      keeps = module: lib.elem module modules;
+      python = ((fixed interpreter).override {
         self = python;
         bashNonInteractive = pkgs.emptyDirectory;
+        ncurses = if keeps "curses" || keeps "readline" then pkgs.ncurses else null;
+        withGdbm = keeps "gdbm";
+        withReadline = keeps "readline";
+        withSqlite = keeps "sqlite";
         stripConfig = true;
         stripIdlelib = true;
         stripTests = true;
@@ -104,6 +123,7 @@ in
       pyright = true;
       pytest = true;
       lock = true;
+      scan = true;
     } checks;
 
     pyproject = lib.importTOML "${src}/pyproject.toml";
@@ -130,6 +150,7 @@ in
       sourceRepo = null;
       writablePaths = [ ];
       interpreter = "shell-free";
+      modules = [ ];
     } image;
 
     interpreter = pkgs.${python} or (throw "python: nixpkgs has no ${python}");
@@ -202,11 +223,25 @@ in
       lock = mkCheck "lock" [ pkgs.uv ] ''
         uv lock --check --offline || { echo "uv.lock does not agree with pyproject.toml; run: uv lock"; exit 1; }
       '';
+    } // lib.optionalAttrs hasImage {
+      scan = pkgs.runCommand "${name}-scan" { env = cveGate.grypeDb.env; } ''
+        export HOME=$TMPDIR
+        ${scanGate}
+        touch $out
+      '';
+    };
+
+    hasImage = kind == "service" && pkgs.stdenv.isLinux;
+    scanGate = cveGate.mkCveGateApp {
+      imagePath = ociImage;
+      scanner = "grype";
+      failOn = [ "negligible" ];
+      failOnAny = true;
     };
 
     imageSet = {
       "project" = pythonSet;
-      "shell-free" = setFor (shellFree interpreter);
+      "shell-free" = setFor (shellFree oci.modules interpreter);
     }.${oci.interpreter};
     imageApplication = (applicationOf imageSet).overrideAttrs (
       lib.optionalAttrs (oci.interpreter == "shell-free") {
@@ -265,12 +300,13 @@ in
     (check.attrs "image.labels" oci.labels)
     (check.listOfStr "image.writablePaths" oci.writablePaths)
     (check.enum "image.interpreter" [ "shell-free" "project" ] oci.interpreter)
+    (check.all (map (check.enum "image.modules" optionalModules) (check.listOfStr "image.modules" oci.modules)))
   ];
   {
     packages = {
       default = if runs then application else pythonSet.${name};
       env = envOf pythonSet;
-    } // lib.optionalAttrs (kind == "service" && pkgs.stdenv.isLinux) { image = ociImage; };
+    } // lib.optionalAttrs hasImage { image = ociImage; };
 
     checks = lib.filterAttrs (id: _: enabled.${id}) allChecks;
 
@@ -279,6 +315,8 @@ in
       run = app "${application}/bin/${command}" "Run ${name}";
     } // lib.optionalAttrs enabled.pytest {
       test = app "${testEnv}/bin/pytest" "Test ${name}";
+    } // lib.optionalAttrs hasImage {
+      scan = app "${scanGate}" "Scan the image of ${name} against today's CVE database";
     };
 
     devShells.default = pkgs.mkShellNoCC {
@@ -292,5 +330,5 @@ in
     };
 
     inherit pythonSet;
-  };
+  } // lib.optionalAttrs hasImage { imagePythonSet = imageSet; };
 }

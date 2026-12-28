@@ -373,7 +373,7 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.kind-run'
       - name: checks.python-project (lib/build/python/project.nix — the good fixtures pass, each broken one fails its own check, the closure holds the versions of uv.lock)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project'
-      - name: checks.python-project-image (lib/build/python/project.nix — the service image has no shell, runs as 65532 and stays small)
+      - name: checks.python-project-image (lib/build/python/project.nix — the service image has no shell, runs as 65532, stays small, and the CVE scan names nothing but the fixes no CPython release holds)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project-image'
       - name: checks.rustfs-smoke (lib/packages/rustfs.nix — the pinned RustFS serves put and get over S3)
         run: nix build --no-link -L '.#checks.x86_64-linux.rustfs-smoke'

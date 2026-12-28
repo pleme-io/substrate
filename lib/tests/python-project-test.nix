@@ -40,9 +40,11 @@ let
   base = { src = ./fixtures/python-library; kind = "library"; };
   assertions = {
     everyCheckIsOn = lib.attrNames library.checks == [ "format" "lock" "pyright" "pytest" "ruff" ];
+    aServiceOnLinuxIsScanned = service.checks ? scan == pkgs.stdenv.isLinux;
+    theScanIsSwitchedOff = !((mkPythonProject { src = ./fixtures/python-service; kind = "service"; checks.scan = false; }).checks ? scan);
     aCheckIsSwitchedOff = lib.attrNames relaxed.checks == [ "format" "lock" "pyright" "pytest" ];
     aLibraryRunsNothing = lib.attrNames library.apps == [ "test" ];
-    aServiceRuns = lib.attrNames service.apps == [ "default" "run" "test" ];
+    aServiceRuns = lib.attrNames service.apps == [ "default" "run" ] ++ lib.optional pkgs.stdenv.isLinux "scan" ++ [ "test" ];
     onlyLinuxHasTheImage = service.packages ? image == pkgs.stdenv.isLinux;
     anUnknownKindIsRefused = refuses (mkPythonProject (base // { kind = "job"; }));
     anUnknownCheckIsRefused = refuses (mkPythonProject (base // { checks.mypy = true; }));
@@ -50,6 +52,7 @@ let
     anUnknownModeIsRefused = refuses (mkPythonProject (base // { pyrightMode = "loose"; }));
     aLibraryHasNoImage = refuses (mkPythonProject (base // { image.port = 1; }));
     anUnknownImageKeyIsRefused = refuses (mkPythonProject (base // { src = ./fixtures/python-service; kind = "service"; image.ports = 1; }));
+    anUnknownModuleIsRefused = refuses (mkPythonProject (base // { src = ./fixtures/python-service; kind = "service"; image.modules = [ "tkinter" ]; }));
     theFlakeServesEverySystem = lib.attrNames flake.packages == [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
     theFlakeIsTheProject = flake.checks.x86_64-linux ? pyright && flake.devShells.x86_64-linux ? default && flake.packages.x86_64-linux ? image;
     theLockDiffersFromNixpkgs = locked.fastapi != pkgs.python3Packages.fastapi.version;
@@ -61,7 +64,7 @@ pkgs.runCommand "python-project-test"
   {
     nativeBuildInputs = [ pkgs.curl ];
     __darwinAllowLocalNetworking = true;
-    green = lib.attrValues library.checks ++ lib.attrValues service.checks ++ [
+    green = lib.attrValues library.checks ++ lib.attrValues (removeAttrs service.checks [ "scan" ]) ++ [
       library.packages.default
       (over untyped relaxed.checks.pyright)
     ];
