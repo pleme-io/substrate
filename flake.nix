@@ -215,6 +215,13 @@
       inherit values;
     };
 
+    pythonImageTestFor = system: import ./lib/tests/python-project-image-test.nix {
+      pkgs = import nixpkgs { inherit system; };
+      substrateLib = self.lib.${system};
+      pythonInputs = inputs;
+      tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
+    };
+
     goModuleEngine = import ./lib/build/go/module-project.nix {
       inherit nixpkgs goToolchainFor systems;
       tataraScriptFor = system: inputs.tatara-lisp.packages.${system}.tatara-script;
@@ -305,7 +312,14 @@ EOF2
           };
         } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           go-module-integration-stores = import ./lib/tests/go-module-integration-stores-test.nix { inherit pkgs system; engine = goModuleEngine; };
-          python-project-image = (import ./lib/tests/python-project-image-test.nix { inherit pkgs; substrateLib = self.lib.${system}; }).check;
+          python-project-image = (pythonImageTestFor system).check;
+          patch-proof = import ./lib/security/tests/patch-proof-test.nix {
+            inherit pkgs;
+            inherit (self.lib.${system}) grypeDb;
+            tataraScript = inputs.tatara-lisp.packages.${system}.tatara-script;
+            inherit (pythonImageTestFor system) interpreter;
+            unpatched = pkgs.python313;
+          };
           rustfs-smoke = import ./lib/packages/tests/rustfs-smoke.nix {
             inherit pkgs;
             inherit (packagesPkgsFor system) rustfs;
@@ -1429,10 +1443,7 @@ EOF2
             pkgs = import nixpkgs { inherit system; };
           };
         } // nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasSuffix "-linux" system) {
-          python-project-image-vm = (import ./lib/tests/python-project-image-test.nix {
-            pkgs = import nixpkgs { inherit system; };
-            substrateLib = self.lib.${system};
-          }).vm;
+          python-project-image-vm = (pythonImageTestFor system).vm;
         });
 
         # Sibling ecosystem surfaces. Same shape as `rust` — every

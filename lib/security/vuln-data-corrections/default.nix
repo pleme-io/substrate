@@ -1,23 +1,7 @@
 { lib }:
 let
-  fail = file: msg: throw "vuln-data-corrections/${file}: ${msg}";
-
-  keysOnly = file: where: allowed: required: set:
-    let
-      unknown = lib.subtractLists allowed (builtins.attrNames set);
-      missing = lib.subtractLists (builtins.attrNames set) required;
-    in
-    if !(builtins.isAttrs set) then fail file "${where} must be a table"
-    else if unknown != [ ] then fail file "${where} has unknown keys: ${lib.concatStringsSep ", " unknown}"
-    else if missing != [ ] then fail file "${where} is missing: ${lib.concatStringsSep ", " missing}"
-    else set;
-
-  str = file: where: v:
-    if builtins.isString v && v != "" then v else fail file "${where} must be a non-empty string";
-
-  url = file: where: v:
-    if builtins.isString v && builtins.match "https?://[^ ]+" v != null then v
-    else fail file "${where} must be an http(s) URL";
+  record = import ../cve-record.nix { inherit lib; } { scope = "vuln-data-corrections"; noun = "correction"; };
+  inherit (record) fail keysOnly str ratchet;
 
   cpeFields = [ "part" "vendor" "product" "version" "update" "edition" "language" "software_edition" "target_software" "target_hardware" "other" ];
 
@@ -34,28 +18,20 @@ let
     else if named.update != "*" then fail file "${where} update must be *"
     else named // { string = s; };
 
-  evidenceKinds = [ "tracker" "fix-commit" "changelog" "advisory" ];
-  upstreamStates = [ "not-reported" "reported" "fixed-upstream" ];
-
   validate = file: raw:
     let
-      cve = lib.removeSuffix ".toml" file;
       top = keysOnly file "the record" [ "cve" "reason" "wrong" "corrected" "evidence" "upstream" "proof" ] [ "cve" "reason" "wrong" "corrected" "evidence" "upstream" "proof" ] raw;
       wrong = keysOnly file "[wrong]" [ "provider" "cpe" ] [ "provider" "cpe" ] top.wrong;
       corrected = keysOnly file "[corrected]" [ "cpe" "affected" "fixed" ] [ "cpe" "affected" ] top.corrected;
-      evidence = keysOnly file "[evidence]" (evidenceKinds ++ [ "cve-record" ]) [ ] top.evidence;
-      upstream = keysOnly file "[upstream]" [ "state" "checked" "ref" ] [ "state" "checked" ] top.upstream;
+      evidence = record.evidence file top.evidence;
+      upstream = record.upstream file top.upstream;
       proof = keysOnly file "[proof]" [ "affected" "unaffected" "nixpkgs" ] [ "affected" "unaffected" "nixpkgs" ] top.proof;
       correctedCpe = parseCpe file "[corrected].cpe" corrected.cpe;
     in
-    if top.cve != cve || builtins.match "CVE-[0-9]{4}-[0-9]{4,}" cve == null then fail file "cve must be the file name, CVE-YYYY-N"
-    else if lib.intersectLists evidenceKinds (builtins.attrNames evidence) == [ ] then fail file "[evidence] needs one of ${lib.concatStringsSep ", " evidenceKinds}; a record with no evidence is refused"
-    else if !(lib.elem upstream.state upstreamStates) then fail file "[upstream].state must be one of ${lib.concatStringsSep ", " upstreamStates}"
-    else if upstream.state != "not-reported" && !(upstream ? ref) then fail file "[upstream].ref is required once the state is ${upstream.state}"
-    else if builtins.match "[0-9]{4}-[0-9]{2}-[0-9]{2}" upstream.checked == null then fail file "[upstream].checked must be YYYY-MM-DD"
-    else if correctedCpe.version != "*" then fail file "[corrected].cpe version must be *; the range is [corrected].affected"
+    record.checked file { inherit (top) cve; inherit evidence upstream; } (
+    if correctedCpe.version != "*" then fail file "[corrected].cpe version must be *; the range is [corrected].affected"
     else {
-      inherit cve;
+      inherit (top) cve;
       reason = str file "reason" top.reason;
       wrong = {
         provider = str file "[wrong].provider" wrong.provider;
@@ -66,29 +42,18 @@ let
         affected = str file "[corrected].affected" corrected.affected;
         fixed = if corrected ? fixed then str file "[corrected].fixed" corrected.fixed else null;
       };
-      evidence = lib.mapAttrs (k: url file "[evidence].${k}") evidence;
-      upstream = upstream // lib.optionalAttrs (upstream ? ref) { ref = url file "[upstream].ref" upstream.ref; };
+      evidence = record.evidenceUrls file evidence;
+      upstream = record.upstreamUrl file upstream;
       proof = {
         affected = str file "[proof].affected" proof.affected;
         unaffected = str file "[proof].unaffected" proof.unaffected;
         nixpkgs = str file "[proof].nixpkgs" proof.nixpkgs;
       };
-    };
+    });
 
-  load = dir:
-    let
-      files = lib.attrNames (lib.filterAttrs (n: t: t == "regular" && lib.hasSuffix ".toml" n) (builtins.readDir dir));
-    in
-    builtins.listToAttrs (map (f: lib.nameValuePair (lib.removeSuffix ".toml" f) (validate f (builtins.fromTOML (builtins.readFile (dir + "/${f}"))))) files);
+  load = record.loadWith validate;
 
   ceiling = (builtins.fromJSON (builtins.readFile ./ceiling.json)).corrections;
-
-  ratchet = { records, ceiling }:
-    let n = lib.length (lib.attrNames records);
-    in
-    if n > ceiling then throw "vuln-data-corrections: ${toString n} corrections over the ceiling of ${toString ceiling}; a new correction raises ceiling.json in the same commit as its evidence-carrying record"
-    else if n < ceiling then throw "vuln-data-corrections: ${toString n} corrections under the ceiling of ${toString ceiling}; lower ceiling.json to ${toString n}, the ratchet only falls"
-    else n;
 
   sq = s: "'" + lib.replaceStrings [ "'" ] [ "''" ] s + "'";
 

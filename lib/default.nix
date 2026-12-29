@@ -1644,6 +1644,8 @@ in rec {
         inherit pkgs;
         inherit (pythonInputs) uv2nix pyproject-nix pyproject-build-systems;
         hardened = ociHardenedModule;
+        cveGate = cveGateModule;
+        inherit tataraScript;
       }).mkPythonProject;
 
   # ============================================================================

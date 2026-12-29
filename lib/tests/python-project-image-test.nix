@@ -1,7 +1,10 @@
-{ pkgs, substrateLib }:
+{ pkgs, substrateLib, pythonInputs, tataraScript }:
 let
   inherit (pkgs) lib;
-  serviceWith = image: substrateLib.mkPythonProject {
+  security = ../security;
+  inherit (substrateLib) cveCanary;
+
+  serviceWith = builder: image: builder {
     src = ./fixtures/python-service;
     kind = "service";
     image = {
@@ -10,8 +13,15 @@ let
       labels."com.pleme.image.minimal" = "true";
     } // image;
   };
-  service = serviceWith { };
+  builderWith = given: (import ../build/python/project.nix ({
+    inherit pkgs tataraScript;
+    inherit (pythonInputs) uv2nix pyproject-nix pyproject-build-systems;
+    hardened = { bases = substrateLib.hardenedBases; inherit (substrateLib) mkPackageImage; };
+  } // given)).mkPythonProject;
+
+  service = serviceWith substrateLib.mkPythonProject { };
   inherit (service.packages) image;
+  interpreter = service.imagePythonSet.python;
   conformance = (import ../build/go/minimal-image-check.nix { }).mkMinimalImageCheck pkgs {
     name = "greeter";
     inherit image;
@@ -23,26 +33,54 @@ let
     ];
   };
 
-  bare = substrateLib.mkCveGateApp {
-    imagePath = substrateLib.hardenedBases.distroless-glibc;
-    scanner = "grype";
-    failOn = [ "negligible" ];
-    failOnAny = true;
+  inherit (import (security + "/patch-records.nix") { inherit lib; }) cpython-3-13;
+  target = "CVE-2026-16052";
+  runtimePkgs = import (security + "/mk-hardened-pkgs.nix") { inherit lib; } {
+    inherit pkgs;
+    mitigations = (import (security + "/cve-profiles.nix")).python313;
   };
-  scanned = check: pkgs.testers.testBuildFailure check;
+  onePatchLess = runtimePkgs.extend (_: prev: {
+    python313_runtime = prev.python313_runtime.overrideAttrs (old: {
+      patches = lib.filter (p: (p.name or "") != "${target}.patch") old.patches;
+    });
+  });
+  brokenProbe = import (security + "/patch-proof.nix") {
+    inherit pkgs;
+    records = map (r: if r.cve == target then r // { probe = pkgs.writeText "broken.py" "raise SystemExit(1)"; } else r) cpython-3-13;
+  };
+  gateWith = patchProof: import (security + "/cve-gate.nix") { inherit pkgs patchProof; };
+  gate = gateWith (import (security + "/patch-proof.nix") { inherit pkgs; });
+  planted = pkgs.dockerTools.buildLayeredImage {
+    name = "planted";
+    tag = "0";
+    fromImage = image;
+    contents = [ (pkgs.runCommand "planted" { } "install -D ${cveCanary.jar} $out/app/log4j-core-2.14.1.jar") ];
+  };
 
-  patched = map (p: p.cve) (import ../security/cve-mitigations { inherit lib; }).cpython-3-13-runtime.meta.patches;
+  red = lib.mapAttrs (_: pkgs.testers.testBuildFailure) {
+    oldInterpreter = (serviceWith substrateLib.mkPythonProject { interpreter = "project"; }).checks.scan;
+    oneProbeBroken = (serviceWith (builderWith { cveGate = gateWith brokenProbe; }) { }).checks.scan;
+    onePatchLessAndSqlite = (serviceWith (builderWith { runtimePkgs = onePatchLess; }) { modules = [ "sqlite" ]; }).checks.scan;
+    unknownPlanted = gate.mkCveGateCheck {
+      name = "planted";
+      imagePath = planted;
+      scanner = "grype";
+      failOn = [ "negligible" ];
+      failOnAny = true;
+      patchedInterpreter = interpreter;
+      inherit tataraScript;
+    };
+  };
 in
 {
+  inherit interpreter;
+
   check = pkgs.runCommand "python-project-image-test"
     {
       nativeBuildInputs = [ pkgs.jq ];
       maxMiB = 48;
-      now = scanned service.checks.scan;
-      before = scanned (serviceWith { interpreter = "project"; }).checks.scan;
-      patched = lib.concatLines (lib.naturalSort patched);
-      passAsFile = [ "patched" ];
-      env = substrateLib.grypeDb.env;
+      green = service.checks.scan;
+      patched = lib.length cpython-3-13;
     }
     ''
       cat ${conformance}/result ${conformance}/scanned
@@ -50,17 +88,24 @@ in
       jq -e '.config | .User == "65532:65532" and (.ExposedPorts | has("9090/tcp")) and (.Entrypoint[0] | endswith("/bin/greeter"))' $config
       test $(( $(stat -Lc %s ${image}) / 1048576 )) -lt $maxMiB
 
-      ${service.imagePythonSet.python.interpreter} ${./fixtures/python-fixed-cves.py} ${toString patched}
-      ${service.pythonSet.python.interpreter} ${./fixtures/python-fixed-cves.py} ${toString patched} > open || true
-      test $(grep -c '^open: ' open) -eq ${toString (lib.length patched)} || { echo "a probe does not tell the fixed interpreter from the old one"; cat open; exit 1; }
+      fail() { echo "python-project-image: $1"; exit 1; }
+      open() { grep -oE '  (CVE|GHSA)-[0-9a-z-]+  [^ ]+@[^ ]+' $1/testBuildFailure.log | sort -u; }
+      accepted=$(grep -c 'patch-proof: fixed: ' $green || true)
+      echo "green: $(grep 'patch-proof: [0-9]' $green)"
+      grep 'patch-proof: fixed: ' $green
+      [ $accepted -gt 0 ] && [ $accepted -le $patched ] || fail "the green scan accepted $accepted findings with $patched patches"
+      grep -q 'unclaimed=0 claimed-and-ignored=0' $green || fail "the green scan ignored something"
 
-      export HOME=$TMPDIR
-      ${bare}
-      found() { grep -oE '^  CVE-[0-9]+-[0-9]+  .*' $1/testBuildFailure.log | awk '{print $1}' | sort -u; }
-      echo "findings before: $(found $before | wc -l), now: $(found $now | wc -l)"
-      grep -q 'openssl@3.6.2' $before/testBuildFailure.log
-      comm -13 <(sort -u $patchedPath) <(found $now) > unpatched
-      if [ -s unpatched ]; then echo "findings with no fix in the image:"; cat unpatched; exit 1; fi
+      echo "the old interpreter: $(open ${red.oldInterpreter} | wc -l) open"
+      grep -q 'patch-proof: 0 of' ${red.oldInterpreter}/testBuildFailure.log || fail "a finding of the old interpreter was accepted"
+      echo "one probe broken:"; open ${red.oneProbeBroken} | tee broken
+      [ "$(cat broken)" = "  ${target}  python@${interpreter.version}" ] || fail "a broken probe did not leave exactly its own finding open"
+      echo "one patch less, and sqlite on:"; open ${red.onePatchLessAndSqlite} | tee less
+      [ "$(grep python@ less)" = "  ${target}  python@${interpreter.version}" ] || fail "a missing patch did not leave exactly its own finding open"
+      [ $(grep -c sqlite@ less) -gt 0 ] || fail "the findings of sqlite did not stay open"
+      [ $(grep -vcE 'python@|sqlite@' less) -eq 0 ] || fail "something else is open"
+      echo "an unknown finding planted:"; open ${red.unknownPlanted} | tee unknown
+      [ $(grep -c log4j-core@2.14.1 unknown) -gt 0 ] && [ $(grep -vc log4j-core@ unknown) -eq 0 ] || fail "the planted package is not what stays open"
       touch $out
     '';
 

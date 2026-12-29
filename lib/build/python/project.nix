@@ -26,7 +26,9 @@
 #                      name, or the only script)
 #   checks           — { ruff, format, pyright, pytest, lock, scan } booleans
 #                      (default: true); scan is the CVE gate of the image, so
-#                      only a service on Linux has it
+#                      only a service on Linux has it. It accepts a finding
+#                      only when the interpreter in the image carries its patch
+#                      and a probe shows it fixed (lib/security/patch-proof.nix)
 #   pyrightMode      — "off", "basic", "standard" or "strict" (default: "strict")
 #   pytestArgs       — extra pytest arguments (default: [])
 #   checkInputs      — packages the tests need on PATH (default: [])
@@ -56,6 +58,11 @@
   pyproject-build-systems,
   hardened ? import ../oci/hardened-base.nix { inherit pkgs; },
   cveGate ? import ../../security/cve-gate.nix { inherit pkgs; },
+  runtimePkgs ? import ../../security/mk-hardened-pkgs.nix { inherit (pkgs) lib; } {
+    inherit pkgs;
+    mitigations = (import ../../security/cve-profiles.nix).python313;
+  },
+  tataraScript ? null,
 }:
 let
   inherit (pkgs) lib;
@@ -70,10 +77,6 @@ let
     else
       defaults // given;
 
-  runtimePkgs = import ../../security/mk-hardened-pkgs.nix { inherit lib; } {
-    inherit pkgs;
-    mitigations = (import ../../security/cve-profiles.nix).python313;
-  };
   fixed = interpreter:
     runtimePkgs."python${lib.replaceStrings [ "." ] [ "" ] interpreter.pythonVersion}_runtime" or interpreter;
 
@@ -224,19 +227,17 @@ in
         uv lock --check --offline || { echo "uv.lock does not agree with pyproject.toml; run: uv lock"; exit 1; }
       '';
     } // lib.optionalAttrs hasImage {
-      scan = pkgs.runCommand "${name}-scan" { env = cveGate.grypeDb.env; } ''
-        export HOME=$TMPDIR
-        ${scanGate}
-        touch $out
-      '';
+      scan = cveGate.mkCveGateCheck (gateArgs // { inherit name; });
     };
 
     hasImage = kind == "service" && pkgs.stdenv.isLinux;
-    scanGate = cveGate.mkCveGateApp {
+    gateArgs = {
       imagePath = ociImage;
       scanner = "grype";
       failOn = [ "negligible" ];
       failOnAny = true;
+      patchedInterpreter = imageSet.python;
+      inherit tataraScript;
     };
 
     imageSet = {
@@ -316,7 +317,7 @@ in
     } // lib.optionalAttrs enabled.pytest {
       test = app "${testEnv}/bin/pytest" "Test ${name}";
     } // lib.optionalAttrs hasImage {
-      scan = app "${scanGate}" "Scan the image of ${name} against today's CVE database";
+      scan = app "${cveGate.mkCveGateApp gateArgs}" "Scan the image of ${name} against today's CVE database";
     };
 
     devShells.default = pkgs.mkShellNoCC {

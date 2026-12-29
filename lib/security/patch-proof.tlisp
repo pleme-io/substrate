@@ -1,0 +1,58 @@
+(define (die what)
+  (log-error (string-append "patch-proof: " what))
+  (exit 1))
+
+(define args (argv))
+
+(if (< (length args) 2)
+  (die "usage: patch-proof.tlisp <grype-report.json> <proof.json>")
+  #t)
+
+(define report (nth 0 args))
+(define proof (nth 1 args))
+
+(for-each
+  (lambda (f) (if (not (is-file? f)) (die (string-append "file not found: " f)) #t))
+  (list report proof))
+
+(define (must what r)
+  (if (= (alist-get r "status" -1) 0)
+    (alist-get r "stdout" "")
+    (die (string-append what " failed: " (alist-get r "stderr" "")))))
+
+(define (lines text)
+  (filter (lambda (l) (not (equal? l ""))) (map string-trim (string-split text "\n"))))
+
+(define (jq what query)
+  (must what (exec-capture "jq" "-r" "--slurpfile" "proof" proof query report)))
+
+(define judged
+  (string-append
+    "def concerns($m): .cve == $m.vulnerability.id and .package == $m.artifact.name and .version == $m.artifact.version and ((.interpreter + \"/\") as $root | ($m.artifact.locations // []) as $at | ($at | length) > 0 and all($at[]; .path | startswith($root))); "
+    "def proven($m): first($proof[0][] | select(concerns($m) and .result == \"passed\" and ((.patch // \"\") | length) > 0)) // null; "))
+
+(define filtered
+  (jq "judging the report by patch proof"
+    (string-append judged
+      "[.matches[]? | proven(.) as $p | {match: ., proof: $p}] as $all "
+      "| .patchProofDropped = [$all[] | select(.proof != null) | .match + {patchProof: .proof}] "
+      "| .matches = [$all[] | select(.proof == null) | .match]")))
+
+(define failed
+  (lines (jq "listing the failed proofs"
+    (string-append judged
+      ".matches[]? as $m | $proof[0][] | select(concerns($m) and .result != \"passed\") | \"open: \\(.cve) \\(.package)@\\(.version) carries \\(.patch), but its probe did not pass\""))))
+
+(define unreported
+  (lines (jq "listing the proofs without a finding"
+    "[.matches[]?.vulnerability.id] as $ids | $proof[0][] | select(.cve as $c | any($ids[]; . == $c) | not) | \"unreported: \\(.cve) is patched, and this database does not report it for \\(.package)@\\(.version)\"")))
+
+(write-file report filtered)
+
+(define accepted
+  (lines (must "listing the accepted findings"
+    (exec-capture "jq" "-r"
+      ".patchProofDropped[] | \"fixed: \\(.vulnerability.id) \\(.artifact.name)@\\(.artifact.version) severity=\\(.vulnerability.severity) patch=\\(.patchProof.patch) proof=\\(.patchProof.proof.kind)\\(if .patchProof.proof.under then \" under \" + .patchProof.proof.under else \"\" end)\\(if .patchProof.proof.why then \" because \" + .patchProof.proof.why else \"\" end)\""
+      report))))
+
+(for-each (lambda (l) (log-info (string-append "patch-proof: " l))) (append accepted (append failed unreported)))

@@ -373,8 +373,10 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.kind-run'
       - name: checks.python-project (lib/build/python/project.nix — the good fixtures pass, each broken one fails its own check, the closure holds the versions of uv.lock)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project'
-      - name: checks.python-project-image (lib/build/python/project.nix — the service image has no shell, runs as 65532, stays small, and the CVE scan names nothing but the fixes no CPython release holds)
+      - name: checks.python-project-image (lib/build/python/project.nix — the service image has no shell, runs as 65532, stays small, and the CVE scan is green, and red with the old interpreter, one patch less, one broken probe or a planted package)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project-image'
+      - name: checks.patch-proof (lib/security/patch-proof.nix — a finding is accepted only on a patch of the interpreter in the image whose probe passes there and fails without it)
+        run: nix build --no-link -L '.#checks.x86_64-linux.patch-proof'
       - name: checks.rustfs-smoke (lib/packages/rustfs.nix — the pinned RustFS serves put and get over S3)
         run: nix build --no-link -L '.#checks.x86_64-linux.rustfs-smoke'
 
