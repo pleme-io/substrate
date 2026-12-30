@@ -72,7 +72,7 @@ help = "start the project, or one of its commands by name"
 needs = ["run"]
 
 [verbs.new]
-help = "start a library, a tool or a service: new <kind> <name>"
+help = "start a library, a tool, a service or a part that neat.toml names: new <kind> <name>"
 needs = []
 
 [verbs.hooks]

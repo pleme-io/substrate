@@ -17,7 +17,7 @@ let
   suite = mkPythonProject {
     src = ../build/python/neat;
     kind = "tool";
-    checkInputs = [ pkgs.gitMinimal pkgs.uv ];
+    checkInputs = [ pkgs.gitMinimal pkgs.gnumake pkgs.uv ];
   };
   flake = pythonFlake { src = ./fixtures/python-service; };
 
@@ -65,6 +65,7 @@ let
     theTestsRunWithoutCoverage = tests.checks ? test && !(tests.checks ? cover);
     anUnknownTestRootIsRefused = refuses (mkPythonProject (base // { testRoot = "mine"; }));
     everyVerbIsAnApp = lib.attrNames library.apps == lib.sort lib.lessThan ([ "default" ] ++ verbs);
+    aVerbOfTheRepositoryIsAnApp = lib.attrNames workspace.apps == lib.sort lib.lessThan ([ "beat" "default" ] ++ verbs);
     aServiceRuns = service.apps.default == service.apps.run && service.apps ? scan == pkgs.stdenv.isLinux;
     aLibraryShowsTheVerbs = library.apps.default == library.apps.help;
     theMembersHaveTheirNames = lib.attrNames workspace.checks == lib.sort lib.lessThan (
@@ -105,6 +106,7 @@ pkgs.runCommand "python-project-test"
     wanted = builtins.toJSON locked;
   }
   ''
+    test "$(${workspace.apps.beat.program})" = tock
     says() { grep -q -- "$2" "$1/testBuildFailure.log" || { echo "$1 failed for another reason:"; cat "$1/testBuildFailure.log"; exit 1; }; }
     says ${red.ruff} F401
     says ${red.format} "would be reformatted"

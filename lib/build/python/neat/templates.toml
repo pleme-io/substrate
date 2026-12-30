@@ -4,8 +4,17 @@ NEAT := uv run --quiet --script tools/neat/neat.py
 ARGS ?=
 
 .DEFAULT_GOAL := help
+ifeq (new,$(firstword $(MAKECMDGOALS)))
+.PHONY: new
+ARGS := $(or $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS)),$(ARGS))
+new:
+	@$(NEAT) new $(ARGS)
+%:
+	@:
+else
 .PHONY: @verbs@
-@rules@'''
+@rules@endif
+'''
 
 ".envrc" = '''
 root=@up@ member=@member@

@@ -206,7 +206,8 @@ def test_the_makefile_the_help_and_the_table_agree(
     made = neat.rendered(project())["tools/neat/neat.mk"]
     neat.main(["help"])
     listed = re.findall(r"^  (\w+) ", capsys.readouterr().out, re.MULTILINE)
-    assert listed == re.findall(r"^(\w+):$", made, re.MULTILINE) == list(neat.VERBS)
+    first, *rules = re.findall(r"^(\w+):$", made, re.MULTILINE)
+    assert first == "new" and listed == rules == list(neat.VERBS)
     assert set(neat.GATE) | {"wire"} == set(neat.GATES)
 
 
@@ -459,3 +460,107 @@ def test_run_starts_the_command(project: Project, monkeypatch: pytest.MonkeyPatc
         [f"{BIN}/python", "-m", "half"],
         [f"{BIN}/python", "-m", "half", "--port", "1"],
     ]
+
+
+PARTS = """[members."."]
+kind = "tool"
+run = { state = "half" }
+
+[verbs.alive]
+help = "how each part is"
+member = "."
+command = "state"
+
+[new.parts.loop]
+help = "a background loop"
+from = "parts/loop"
+"""
+
+
+def with_parts(project: Project, config: str = PARTS) -> neat.Repo:
+    repo = project(config)
+    held = repo.root / "parts/loop"
+    (held / "src/loops").mkdir(parents=True)
+    (held / "src/loops/@module@.py").write_text('NAME = "@name@"\nclass @Name@: ...\n')
+    (held / "tests").mkdir()
+    (held / "tests/test_@module@.py").write_text("from loops import @module@\n")
+    return repo
+
+
+def test_a_part_of_the_repository_is_written_with_its_test(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = with_parts(project)
+    assert neat.main(["new", "loop", "Catch_up"]) == 0
+    made = repo.root / "src/loops/catch_up.py"
+    assert made.read_text() == 'NAME = "catch-up"\nclass CatchUp: ...\n'
+    assert (repo.root / "tests/test_catch_up.py").read_text() == "from loops import catch_up\n"
+    assert "wrote src/loops/catch_up.py" in capsys.readouterr().out
+    (repo.root / "tests/test_catch_up.py").unlink()
+    made.write_text("mine\n")
+    with pytest.raises(neat.Refusal, match="nothing was written"):
+        neat.main(["new", "loop", "catch-up"])
+    assert made.read_text() == "mine\n" and not (repo.root / "tests/test_catch_up.py").exists()
+    for args in (["loop"], ["lop", "x"], []):
+        with pytest.raises(neat.Refusal, match="loop .*a background loop"):
+            neat.main(["new", *args])
+    with pytest.raises(neat.Refusal, match="letters, digits"):
+        neat.main(["new", "loop", "../out"])
+
+
+def test_make_takes_the_words_after_new(project: Project, tmp_path: Path) -> None:
+    repo = with_parts(project)
+    neat.wire(repo, [])
+    say = f"NEAT=echo {tmp_path.name}"
+    for words, told in (
+        (["new", "loop", "check"], "new loop check"),
+        (["new", "ARGS=loop x"], "new loop x"),
+        (["alive", "ARGS=--json"], "alive --json"),
+        (["check"], "check"),
+    ):
+        done = subprocess.run(
+            ["make", "--no-print-directory", *words, say],
+            cwd=repo.root,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        )
+        assert done.stdout.split() == [tmp_path.name, *told.split()], done.stderr
+
+
+def test_a_verb_of_the_repository_runs_its_command(
+    project: Project, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with_parts(project)
+    started: list[list[str]] = []
+
+    def execute(_file: str, argv: list[str], _env: dict[str, str]) -> None:
+        started.append(argv)
+        raise SystemExit(0)
+
+    monkeypatch.setattr("os.execvpe", execute)
+    with pytest.raises(SystemExit):
+        neat.main(["alive", "--json"])
+    assert started == [[f"{BIN}/python", "-m", "half", "--json"]]
+    assert neat.main(["help"]) == 0
+    told = capsys.readouterr().out
+    assert "how each part is" in told and "new loop <name>: a background loop" in told
+
+
+@pytest.mark.parametrize(
+    "change, says",
+    [
+        (("[verbs.alive]", "[verbs.check]"), "neat has this verb itself"),
+        (('member = "."', 'member = "x"'), "unknown x"),
+        (('command = "state"', 'command = "stat"'), "unknown stat; it takes state"),
+        (('command = "state"', ""), "lacks command"),
+        (("[new.parts.loop]", "[new.parts.tool]"), "neat has this kind itself"),
+        (('from = "parts/loop"', ""), "needs help and from"),
+        (("[new.parts.loop]", "[new.part.loop]"), "unknown part"),
+    ],
+)
+def test_a_wrong_row_of_the_repository_is_refused(
+    project: Project, change: tuple[str, str], says: str
+) -> None:
+    with pytest.raises(neat.Refusal, match=says):
+        with_parts(project, PARTS.replace(*change))

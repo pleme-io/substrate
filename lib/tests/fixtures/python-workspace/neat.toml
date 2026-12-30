@@ -15,3 +15,8 @@ off = ["types", "unused"]
 defaults = ["pytest"]
 tools = { hello = "hello" }
 run = { tick = "src.tick", tock = "src.tock" }
+
+[verbs.beat]
+help = "one beat of the clock"
+member = "jobs/tick"
+command = "tock"

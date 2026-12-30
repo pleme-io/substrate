@@ -33,6 +33,9 @@
 #               the oldest that requires-python accepts, not older than "python3")
 #   [wire] keep = [ files the suite leaves alone ]   [hooks] install = false
 #   [new] substrate, entry — the flake input a new project names
+#   [new.parts.<name>] help, from — a part this repository is made of: `new <name> x` copies
+#               the files of `from`, with @name@, @module@ and @Name@ filled in names and texts
+#   [verbs.<name>] help, member, command — a verb of this repository: a command under `run`
 #
 # mkPythonWorkspace takes `src` and `perMember."<directory>"`, attrs of the list below.
 # mkPythonProject takes `src`, `kind` and the list:
@@ -393,7 +396,11 @@ let
       let
         needed = need: lib.elem need needs;
         manifest = pkgs.writeText "neat.json" (builtins.toJSON ({
-          config = removeAttrs config [ "members" ] // { members = lib.listToAttrs (map (m: lib.nameValuePair m.dir m.config) among); };
+          config = removeAttrs config [ "members" ] // {
+            members = lib.listToAttrs (map (m: lib.nameValuePair m.dir m.config) among);
+          } // lib.optionalAttrs (config ? verbs) {
+            verbs = lib.filterAttrs (_: row: !(byDir ? ${row.member or ""}) || lib.any (m: m.dir == row.member) among) config.verbs;
+          };
           members = lib.listToAttrs (map (m: lib.nameValuePair m.dir (m.told
             // lib.optionalAttrs (needed "env") { environment = "${m.environment}"; inherit (m) locals; bins = m.tools; }
             // lib.optionalAttrs (needed "run" && m.runs) { run = "${m.runtime}/bin"; inherit (m) start; })) among);
@@ -435,7 +442,8 @@ let
     app = program: description: { type = "app"; inherit program; meta = { inherit description; }; };
     verbApps = lib.mapAttrs
       (verb: row: app "${neatWith { inherit (row) needs; before = verb; }}/bin/neat" row.help)
-      verbs;
+      verbs
+      // lib.mapAttrs (verb: row: app "${neatWith { needs = [ "run" ]; before = verb; }}/bin/neat" row.help) (config.verbs or { });
 
     shellOf = among: pkgs.mkShellNoCC {
       packages = [ (neatWith { inherit among; needs = [ "env" ]; }) pkgs.uv ]

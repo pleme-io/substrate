@@ -33,6 +33,8 @@ CLIENT_HOOKS = (
 
 type Toml = dict[str, object]
 
+NAME = r"[a-z][a-z0-9-]*[a-z0-9]"
+
 
 class Refusal(Exception):
     pass
@@ -110,6 +112,57 @@ def read_verbs() -> dict[str, Verb]:
 
 VERBS = read_verbs()
 GATES = [verb.name for verb in VERBS.values() if verb.gate]
+
+
+@dataclass(frozen=True)
+class OwnVerb:
+    name: str
+    help: str
+    member: str
+    command: str
+
+
+@dataclass(frozen=True)
+class Part:
+    name: str
+    help: str
+    source: Path
+
+
+def own_verbs(config: Toml) -> dict[str, OwnVerb]:
+    found: dict[str, OwnVerb] = {}
+    rows = table(config, "verbs")
+    for name in rows:
+        where = f"neat.toml, verbs.{name}"
+        row = table(rows, name)
+        choice(where, row, ("help", "member", "command"))
+        if name in {*VERBS, *INNER}:
+            raise Refusal(f"{where}: neat has this verb itself; give yours another name")
+        if not re.fullmatch(NAME, name):
+            raise Refusal(f"{where}: a name is letters, digits and dashes")
+        missing = [key for key in ("help", "member", "command") if not row.get(key)]
+        if missing:
+            raise Refusal(f"{where}: lacks {', '.join(missing)}")
+        member = str(row["member"])
+        choice(f"{where}, member", [member], table(config, "members"))
+        choice(f"{where}, command", [str(row["command"])], table(config, "members", member, "run"))
+        found[name] = OwnVerb(name, str(row["help"]), member, str(row["command"]))
+    return found
+
+
+def own_parts(config: Toml) -> dict[str, Part]:
+    found: dict[str, Part] = {}
+    rows = table(config, "new", "parts")
+    for name in rows:
+        where = f"neat.toml, new.parts.{name}"
+        row = table(rows, name)
+        choice(where, row, ("help", "from"))
+        if name in KINDS:
+            raise Refusal(f"{where}: neat has this kind itself; give yours another name")
+        if not row.get("help") or not row.get("from"):
+            raise Refusal(f"{where}: needs help and from, the directory of its files")
+        found[name] = Part(name, str(row["help"]), Path(str(row["from"])))
+    return found
 
 
 def python_packages(member: Path) -> list[str]:
@@ -238,7 +291,10 @@ def load() -> Repo:
     here = Path.cwd().resolve()
     root = Path(os.environ["NEAT_ROOT"]).resolve() if "NEAT_ROOT" in os.environ else find_root(here)
     config = table(nix, "config") or read_toml(root / "neat.toml")
-    choice("neat.toml", config, ("members", "wire", "new", "hooks"))
+    choice("neat.toml", config, ("members", "wire", "new", "hooks", "verbs"))
+    choice("neat.toml, new", table(config, "new"), ("substrate", "entry", "parts"))
+    own_verbs(config)
+    own_parts(config)
     repo = Repo(root, config, nix)
     rows = table(config, "members") or {".": {}}
     repo.members = {name: member_of(root, name, table(rows, name)) for name in rows}
@@ -847,11 +903,12 @@ def run_built(nix: Toml, args: list[str]) -> NoReturn:
 
 
 def rendered(repo: Repo) -> dict[str, str]:
-    rules = "".join(f"\n{name}:\n\t@$(NEAT) {name} $(ARGS)\n" for name in VERBS)
+    names = [*VERBS, *own_verbs(repo.config)]
+    rules = "".join(f"\n{name}:\n\t@$(NEAT) {name} $(ARGS)\n" for name in names)
     wired = table(TEMPLATES, "wired")
     mk = (
         str(wired["tools/neat/neat.mk"])
-        .replace("@verbs@", " ".join(VERBS))
+        .replace("@verbs@", " ".join(names))
         .replace("@rules@", rules.lstrip("\n"))
     )
     files = {str(VENDORED / name): (HERE / name).read_text(encoding="utf-8") for name in PROGRAM}
@@ -911,9 +968,51 @@ def wire(repo: Repo, args: list[str]) -> int:
     return 0
 
 
+def new_part(repo: Repo, part: Part, given: str) -> int:
+    name = re.sub(r"[-_.]+", "-", given).lower()
+    if not re.fullmatch(NAME, name):
+        raise Refusal(f"{given}: a name is letters, digits and dashes")
+    source = repo.root / part.source
+    held = sorted(path for path in source.rglob("*") if path.is_file())
+    if not held:
+        raise Refusal(f"neat.toml, new.parts.{part.name}: {part.source} holds no file")
+    module = name.replace("-", "_")
+    camel = "".join(word.title() for word in name.split("-"))
+    fill = {"@name@": name, "@module@": module, "@Name@": camel}
+
+    def filled(text: str) -> str:
+        for token, value in fill.items():
+            text = text.replace(token, value)
+        return text
+
+    files = {
+        filled(str(path.relative_to(source))): filled(path.read_text(encoding="utf-8"))
+        for path in held
+    }
+    there = [path for path in files if (repo.root / path).exists()]
+    if there:
+        raise Refusal(
+            f"{', '.join(there)}: there already, so nothing was written; take another name"
+        )
+    for path, text in files.items():
+        (repo.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo.root / path).write_text(text, encoding="utf-8")
+        print(f"wrote {path}")
+    print("fill them in, then: make check")
+    return 0
+
+
 def new(args: list[str]) -> int:
+    try:
+        around: Repo | None = load()
+    except Refusal:
+        around = None
+    parts = own_parts(around.config) if around else {}
+    if around and len(args) == 2 and args[0] in parts:
+        return new_part(around, parts[args[0]], args[1])
     if len(args) != 2 or args[0] not in KINDS:
-        raise Refusal(f"new <{'|'.join(KINDS)}> <name or path>")
+        own = "".join(f"\n  {part.name:10} {part.help}" for part in parts.values())
+        raise Refusal(f"new <{'|'.join([*parts, *KINDS])}> <name>{own}")
     kind, where = args[0], Path(args[1])
     name = re.sub(r"[-_.]+", "-", where.name).lower()
     if not re.fullmatch(r"[a-z][a-z0-9-]*[a-z0-9]", name):
@@ -1222,10 +1321,21 @@ def enter(repo: Repo, args: list[str]) -> int:
     return 0
 
 
+INNER = {"hook": hook, "enter": enter, "bin": show_environment}
+
+
 def show_help() -> int:
     print("neat <verb> [member] [arguments]\n")
     for verb in VERBS.values():
         print(f"  {verb.name:7} {verb.help}")
+    try:
+        config = load().config
+    except Refusal:
+        config = {}
+    for own in own_verbs(config).values():
+        print(f"  {own.name:7} {own.help}")
+    for part in own_parts(config).values():
+        print(f"  new {part.name} <name>: {part.help}")
     print("\nwithout nix: make <verb> ARGS='...'     with nix: nix run .#<verb> -- ...")
     return 0
 
@@ -1246,12 +1356,18 @@ def main(argv: list[str]) -> int:
         return show_help()
     if verb == "new":
         return new(args)
+    if (
+        verb not in VERBS
+        and verb not in INNER
+        and (own := own_verbs(table(nix_told(), "config") or load().config).get(verb))
+    ):
+        verb, args = "run", [own.member, own.command, *args]
     if verb == "run" and any(
         "run" in table(nix_told(), "members", m) for m in table(nix_told(), "members")
     ):
         run_built(nix_told(), args)
     repo = load()
-    whole = {"wire": wire, "hooks": hooks, "hook": hook, "enter": enter, "bin": show_environment}
+    whole = {"wire": wire, "hooks": hooks, **INNER}
     if verb in whole:
         return whole[verb](repo, args)
     members, rest = chosen(repo, args)
