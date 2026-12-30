@@ -502,7 +502,7 @@ def test_a_part_of_the_repository_is_written_with_its_test(
         neat.main(["new", "loop", "catch-up"])
     assert made.read_text() == "mine\n" and not (repo.root / "tests/test_catch_up.py").exists()
     for args in (["loop"], ["lop", "x"], []):
-        with pytest.raises(neat.Refusal, match="loop .*a background loop"):
+        with pytest.raises(neat.Refusal, match=r"loop .*a background loop"):
             neat.main(["new", *args])
     with pytest.raises(neat.Refusal, match="letters, digits"):
         neat.main(["new", "loop", "../out"])
