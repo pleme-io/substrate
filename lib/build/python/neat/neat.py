@@ -5,6 +5,7 @@
 import difflib
 import hashlib
 import json
+import keyword
 import os
 import re
 import shlex
@@ -972,10 +973,18 @@ def wire(repo: Repo, args: list[str]) -> int:
     return 0
 
 
-def new_part(repo: Repo, part: Part, given: str) -> int:
+def name_of(given: str) -> str:
+    """The name in one form. It becomes the name of a module, so Python has to take it as one."""
     name = re.sub(r"[-_.]+", "-", given).lower()
     if not re.fullmatch(NAME, name):
         raise Refusal(f"{given}: a name is letters, digits and dashes")
+    if keyword.iskeyword(name):
+        raise Refusal(f"{given}: Python keeps this word for itself; take another name")
+    return name
+
+
+def new_part(repo: Repo, part: Part, given: str) -> int:
+    name = name_of(given)
     source = repo.root / part.source
     held = sorted(path for path in source.rglob("*") if path.is_file())
     if not held:
@@ -1018,9 +1027,7 @@ def new(args: list[str]) -> int:
         own = "".join(f"\n  {part.name:10} {part.help}" for part in parts.values())
         raise Refusal(f"new <{'|'.join([*parts, *KINDS])}> <name>{own}")
     kind, where = args[0], Path(args[1])
-    name = re.sub(r"[-_.]+", "-", where.name).lower()
-    if not re.fullmatch(r"[a-z][a-z0-9-]*[a-z0-9]", name):
-        raise Refusal(f"{where.name}: a name is letters, digits and dashes")
+    name = name_of(where.name)
     target = Path.cwd() / where
     if target.exists():
         raise Refusal(f"{target} exists")

@@ -654,3 +654,24 @@ def test_the_readme_of_a_new_project_names_nix_only_with_a_flake(
     text = (tmp_path / "alone/README.md").read_text(encoding="utf-8")
     assert "make check" in text and not (tmp_path / "alone/flake.nix").exists()
     assert "nix" not in text.lower() and "|---|---|\n" in text
+
+
+@pytest.mark.parametrize("word", ["import", "Class", "async", "not"])
+def test_a_word_that_python_keeps_is_no_name(
+    project: Project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, word: str
+) -> None:
+    repo = with_parts(project)
+    before = sorted(repo.root.rglob("*"))
+    with pytest.raises(neat.Refusal, match="Python keeps this word"):
+        neat.main(["new", "loop", word])
+    assert sorted(repo.root.rglob("*")) == before
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(neat.Refusal, match="Python keeps this word"):
+        neat.main(["new", "library", word])
+    assert not (tmp_path / word).exists()
+
+
+def test_a_name_with_a_word_that_python_keeps_in_it_is_one(project: Project) -> None:
+    repo = with_parts(project)
+    assert neat.main(["new", "loop", "import-alerts"]) == 0
+    assert (repo.root / "src/loops/import_alerts.py").exists()
