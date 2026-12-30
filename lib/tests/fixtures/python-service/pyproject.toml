@@ -3,13 +3,25 @@ name = "greeter"
 version = "0.2.0"
 description = "A service that greets"
 requires-python = ">=3.13"
-dependencies = ["fastapi>=0.120", "pydantic-settings>=2.12", "uvicorn>=0.40"]
+dependencies = [
+    "fastapi>=0.120",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.12",
+    "uvicorn>=0.40",
+]
 
 [project.scripts]
 greeter = "greeter.main:main"
 
 [dependency-groups]
-dev = ["httpx2>=2", "pytest>=9"]
+dev = [
+    "deptry>=0.25",
+    "httpx2>=2",
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9",
+    "pytest-cov>=7",
+    "ruff>=0.17",
+]
 
 [build-system]
 requires = ["uv_build>=0.11"]

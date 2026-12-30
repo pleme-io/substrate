@@ -1,0 +1,46 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: What fix would change
+        run: make fix ARGS=--diff
+      - run: make check
+
+  update:
+    if: github.event_name == 'schedule' && vars.NEAT_WEEKLY_UPDATE == 'on'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: neat/update-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make update
+      - id: moved
+        run: git diff --quiet || echo "yes=1" >> "$GITHUB_OUTPUT"
+      - if: steps.moved.outputs.yes
+        run: |
+          git switch -c "$BRANCH"
+          git -c user.name=neat -c user.email=neat@users.noreply.github.com commit -am "update the locked packages"
+          git push origin "$BRANCH"
+          gh pr create --fill

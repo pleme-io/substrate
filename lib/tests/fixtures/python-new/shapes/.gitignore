@@ -1,0 +1,5 @@
+.venv/
+.direnv/
+.envrc.local
+__pycache__/
+.coverage

@@ -1,0 +1,12 @@
+[project]
+name = "lengths"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["deptry>=0.25", "pyright[nodejs]>=1.1.414", "pytest>=9", "pytest-cov>=7", "ruff>=0.17"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"

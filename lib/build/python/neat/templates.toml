@@ -1,0 +1,312 @@
+[wired]
+"tools/neat/neat.mk" = '''
+NEAT := uv run --quiet --script tools/neat/neat.py
+ARGS ?=
+
+.DEFAULT_GOAL := help
+.PHONY: @verbs@
+@rules@'''
+
+".envrc" = '''
+root=@up@ member=@member@
+. "$root/tools/neat/envrc"
+'''
+
+"tools/neat/envrc" = '''
+root=$(cd "$root" && pwd)
+source_env_if_exists "$root/.envrc.local"
+watched=("$root"/{flake.nix,flake.lock,neat.toml,uv.lock} "$PWD"/{pyproject.toml,uv.lock})
+watch_file "${watched[@]}" "$root/.envrc.local" "$root/tools/neat/envrc"
+shell=${member//\//-} way=${NEAT_SHELL:-auto} ready=$(direnv_layout_dir)/nix-shell.sh
+[[ $member == . ]] && shell=default
+
+nix_ready() {
+  [[ -f $root/flake.nix ]] && has nix || return 1
+  local file fresh=1 refused=${ready%/*}/nix-refused
+  for file in "${watched[@]}"; do [[ ! -e $file || $ready -nt $file ]] || fresh=; done
+  [[ $fresh && -e $ready ]] && return
+  [[ $(find "$refused" -mmin -60 2>/dev/null) && $refused -nt $root/flake.lock ]] && return 1
+  mkdir -p "${ready%/*}"
+  log_status "neat: asking nix for the shell, the first time takes a while"
+  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -oBatchMode=yes -oConnectTimeout=5" \
+    nix print-dev-env --profile "${ready%/*}/nix-profile" "$root#$shell" 2>/dev/null </dev/null >"$ready.new" &&
+    mv "$ready.new" "$ready" && return
+  touch "$refused"
+  return 1
+}
+
+enter_nix() {
+  local tmp=${TMPDIR-}
+  eval "$(<"$ready")"
+  [[ ${NIX_BUILD_TOP-} == */nix-shell.* ]] && rm -rf "$NIX_BUILD_TOP"
+  unset NIX_BUILD_TOP TMP TEMP TEMPDIR TMPDIR
+  [[ -z $tmp ]] || export TMPDIR=$tmp
+}
+
+if [[ $way != uv ]] && nix_ready; then
+  enter_nix
+  log_status "neat: this shell comes from nix"
+elif [[ $way != nix ]] && has uv; then
+  [[ $way == auto && -f $root/flake.nix ]] && has nix &&
+    log_status "neat: nix gives no shell here (no access, no network or no flakes), so uv does; asked again in an hour"
+  eval "$(uv run --quiet --script "$root/tools/neat/neat.py" enter "$member")"
+elif [[ $way == nix ]]; then
+  log_status "neat: NEAT_SHELL=nix, and nix gives no shell here; see: nix develop $root#$shell"
+else
+  log_status "neat: no shell here; install uv (https://docs.astral.sh/uv) or nix, then: direnv reload"
+fi
+'''
+
+[own]
+"Makefile" = '''
+include tools/neat/neat.mk
+'''
+
+".editorconfig" = '''
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.py]
+indent_style = space
+indent_size = 4
+max_line_length = 100
+
+[*.{toml,yml,yaml,json,nix}]
+indent_style = space
+indent_size = 2
+
+[{Makefile,*.mk}]
+indent_style = tab
+'''
+
+[lines]
+"Makefile" = ["include tools/neat/neat.mk"]
+".gitignore" = [".venv/", ".direnv/", ".envrc.local", "__pycache__/", ".coverage"]
+
+[new.common]
+"pyproject.toml" = '''
+[project]
+name = "@name@"
+version = "0.1.0"
+description = "@name@"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [@dependencies@]
+@scripts@
+[dependency-groups]
+dev = [@dev@]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+'''
+".python-version" = '''
+3.13
+'''
+"README.md" = '''
+# @name@
+
+| Want | With uv | With nix |
+|---|---|---|
+| everything CI asks | `make check` | `nix run .#check` |
+| fix and format | `make fix` | `nix run .#fix` |
+| every verb | `make help` | `nix run .#help` |
+'''
+"src/@module@/py.typed" = ""
+
+[new.library]
+"src/@module@/__init__.py" = '''
+def shout(words: str) -> str:
+    return f"{words.strip().upper()}!"
+'''
+"tests/test_@module@.py" = '''
+from @module@ import shout
+
+
+def test_words_are_shouted() -> None:
+    assert shout(" well done ") == "WELL DONE!"
+'''
+
+[new.tool]
+"src/@module@/__init__.py" = ""
+"src/@module@/settings.py" = '''
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="@PREFIX@_", extra="forbid", frozen=True)
+
+    greeting: str = "hello"
+'''
+"src/@module@/main.py" = '''
+import sys
+
+from @module@.settings import Settings
+
+
+def answer(settings: Settings, names: list[str]) -> str:
+    return f"{settings.greeting} {' and '.join(names) or 'world'}"
+
+
+def main() -> None:
+    print(answer(Settings(), sys.argv[1:]))
+'''
+"tests/test_@module@.py" = '''
+import pytest
+
+from @module@.main import main
+
+
+def test_names_are_greeted(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("@PREFIX@_GREETING", "hola")
+    monkeypatch.setattr("sys.argv", ["@name@", "ana", "luz"])
+    main()
+    assert capsys.readouterr().out == "hola ana and luz\n"
+'''
+
+[new.service]
+"src/@module@/__init__.py" = ""
+"src/@module@/settings.py" = '''
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="@PREFIX@_", extra="forbid", frozen=True)
+
+    host: str = "127.0.0.1"
+    port: int = Field(default=8080, ge=1, le=65535)
+'''
+"src/@module@/main.py" = '''
+import uvicorn
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict
+
+from @module@.settings import Settings
+
+
+class Health(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ok: bool
+
+
+app = FastAPI(title="@name@")
+
+
+@app.get("/healthz")
+async def health() -> Health:
+    return Health(ok=True)
+
+
+def main() -> None:
+    settings = Settings()
+    uvicorn.run(app, host=settings.host, port=settings.port)
+'''
+"tests/test_@module@.py" = '''
+import pytest
+from fastapi.testclient import TestClient
+
+from @module@ import main
+
+
+def test_a_healthy_service_says_so() -> None:
+    answer = TestClient(main.app).get("/healthz")
+    assert main.Health.model_validate(answer.json()) == main.Health(ok=True)
+
+
+def test_the_settings_reach_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    told: dict[str, object] = {}
+
+    def listen(_app: object, *, host: str, port: int) -> None:
+        told.update(host=host, port=port)
+
+    monkeypatch.setattr("uvicorn.run", listen)
+    monkeypatch.setenv("@PREFIX@_PORT", "9000")
+    main.main()
+    assert told == {"host": "127.0.0.1", "port": 9000}
+'''
+
+[new.repository]
+".github/workflows/check.yml" = '''
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: What fix would change
+        run: make fix ARGS=--diff
+      - run: make check
+
+  update:
+    if: github.event_name == 'schedule' && vars.NEAT_WEEKLY_UPDATE == 'on'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: neat/update-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make update
+      - id: moved
+        run: git diff --quiet || echo "yes=1" >> "$GITHUB_OUTPUT"
+      - if: steps.moved.outputs.yes
+        run: |
+          git switch -c "$BRANCH"
+          git -c user.name=neat -c user.email=neat@users.noreply.github.com commit -am "update the locked packages"
+          git push origin "$BRANCH"
+          gh pr create --fill
+'''
+"flake.nix" = '''
+{
+  inputs.substrate.url = "@substrate@";
+  outputs = { self, substrate, ... }: substrate.@entry@.workspace { src = self; };
+}
+'''
+
+[needs.library]
+dependencies = []
+dev = []
+
+[needs.tool]
+dependencies = ["pydantic-settings>=2.12"]
+dev = []
+
+[needs.service]
+dependencies = ["fastapi>=0.120", "pydantic>=2.12", "pydantic-settings>=2.12", "uvicorn>=0.40"]
+dev = ["httpx2>=2"]
+
+[needs.every]
+dev = ["deptry>=0.25", "pyright[nodejs]>=1.1.414", "pytest>=9", "pytest-cov>=7", "ruff>=0.17"]

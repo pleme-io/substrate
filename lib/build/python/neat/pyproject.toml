@@ -1,0 +1,20 @@
+[project]
+name = "neat"
+version = "0.1.0"
+description = "One vocabulary for a Python repository: check, fix, test and the rest"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["deptry>=0.25", "pyright[nodejs]>=1.1.414", "pytest>=9", "pytest-cov>=7", "ruff>=0.17"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

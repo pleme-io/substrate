@@ -215,6 +215,11 @@
       inherit values;
     };
 
+    pythonNeatTestFor = system: import ./lib/tests/python-neat-both-ways-test.nix {
+      pkgs = import nixpkgs { inherit system; };
+      substrateLib = self.lib.${system};
+    };
+
     pythonImageTestFor = system: import ./lib/tests/python-project-image-test.nix {
       pkgs = import nixpkgs { inherit system; };
       substrateLib = self.lib.${system};
@@ -309,10 +314,13 @@ EOF2
             inherit pkgs;
             substrateLib = self.lib.${system};
             pythonFlake = self.python.service;
+            workspaceFlake = self.python.workspace;
           };
+          python-neat-shell = (pythonNeatTestFor system).shell;
         } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           go-module-integration-stores = import ./lib/tests/go-module-integration-stores-test.nix { inherit pkgs system; engine = goModuleEngine; };
           python-project-image = (pythonImageTestFor system).check;
+          python-neat-both-ways = (pythonNeatTestFor system).plain;
           patch-proof = import ./lib/security/tests/patch-proof-test.nix {
             inherit pkgs;
             inherit (self.lib.${system}) grypeDb;
@@ -1476,7 +1484,9 @@ EOF2
         };
 
         python = nixpkgs.lib.genAttrs [ "library" "tool" "service" ] (kind: args:
-          import ./lib/build/python/project-flake.nix { inherit nixpkgs; substrate = self; } (args // { inherit kind; }));
+          import ./lib/build/python/project-flake.nix { inherit nixpkgs; substrate = self; } (args // { inherit kind; })) // {
+          workspace = import ./lib/build/python/project-flake.nix { inherit nixpkgs; substrate = self; builder = "mkPythonWorkspace"; };
+        };
 
         ruby = let
           shapeStub = shape: _args:
