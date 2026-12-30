@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.12"
 # dependencies = []
 # ///
 import difflib
@@ -726,6 +726,9 @@ def step(repo: Repo, member: Member, gate: str) -> Step:
     except Refusal as refusal:
         code, detail = 1, "refused"
         run.say(str(refusal))
+    except (subprocess.CalledProcessError, OSError) as broken:
+        code, detail = 1, "could not start"
+        run.say(f"{broken}\n{getattr(broken, 'stderr', None) or ''}".strip())
     tool = VERBS[gate].tool
     version = f"{tool} {member.locked.get(tool, '?')}" if tool else ""
     state = "RED" if code else "ok"
@@ -814,8 +817,9 @@ def ruff_fix(run: Run, member: Member, cwd: Path, files: Sequence[str], told: st
 
 
 def fix(run: Run, member: Member, args: Sequence[str]) -> tuple[int, str]:
+    files = [arg for arg in args if arg != "--diff"] or ["."]
     if "--diff" not in args:
-        return ruff_fix(run, member, member.path, args or ["."], "--quiet"), ""
+        return ruff_fix(run, member, member.path, files, "--quiet"), ""
     with tempfile.TemporaryDirectory() as scratch:
         root = run.repo.root
         copy = Path(scratch).resolve() / member.path.relative_to(root)
@@ -831,7 +835,7 @@ def fix(run: Run, member: Member, args: Sequence[str]) -> tuple[int, str]:
                 if (above / name).exists():
                     shutil.copy(above / name, Path(scratch) / above.relative_to(root) / name)
         before = python_files(copy)
-        code = ruff_fix(run, member, copy, ["."], "--silent")
+        code = ruff_fix(run, member, copy, files, "--silent")
         after = python_files(copy)
     changed = [name for name in before if before[name] != after[name]]
     for name in changed:
@@ -1050,8 +1054,12 @@ def new(args: list[str]) -> int:
     files = {**table(TEMPLATES, "new", "common"), **table(TEMPLATES, "new", kind)}
     if not repo:
         files |= table(TEMPLATES, "new", "repository")
-    if not fill["@substrate@"]:
-        files.pop("flake.nix", None)
+    if not fill["@substrate@"] and files.pop("flake.nix", None):
+        rows = str(files["README.md"]).splitlines()
+        files["README.md"] = "".join(
+            f"{'|'.join([*row.split('|')[:3], '']) if row.startswith('|') else row}\n"
+            for row in rows
+        )
     for path, text in files.items():
         filled_path, filled = path, str(text)
         for token, value in fill.items():
@@ -1109,12 +1117,10 @@ def hooks(repo: Repo, args: list[str]) -> int:
     ours = common / "neat-hooks"
     before = common / "neat-hooks-before"
     if "--remove" in args:
-        old = before.read_text(encoding="utf-8").strip() if before.exists() else ""
-        subprocess.run(
-            ["git", "config", "--local", "--unset", "core.hooksPath"], cwd=repo.root, check=False
-        )
-        if old:
-            git(repo.root, "config", "--local", "core.hooksPath", old)
+        if setting(repo.root, "--local", "--get", "core.hooksPath") == str(ours):
+            git(repo.root, "config", "--local", "--unset", "core.hooksPath")
+            if old := before.read_text(encoding="utf-8").strip() if before.exists() else "":
+                git(repo.root, "config", "--local", "core.hooksPath", old)
         shutil.rmtree(ours, ignore_errors=True)
         before.unlink(missing_ok=True)
         print("the hooks are out; yours are as before")
@@ -1279,9 +1285,9 @@ def enter(repo: Repo, args: list[str]) -> int:
     lines: list[str] = []
     if member:
         lock_file = lock_of(member.home, repo.root)
-        told = hashlib.sha256(
-            (member.home / "pyproject.toml").read_bytes() + lock_file.read_bytes()
-        ).hexdigest()
+        read = [member.home / "pyproject.toml", lock_file]
+        print("watch_file", *(shlex.quote(str(path)) for path in read))
+        told = hashlib.sha256(b"".join(path.read_bytes() for path in read)).hexdigest()
         stamp, venv = layout / "synced", lock_file.parent / ".venv"
         if not stamp.exists() or stamp.read_text(encoding="utf-8") != told or not venv.exists():
             synced = subprocess.run(

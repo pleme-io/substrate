@@ -564,3 +564,93 @@ def test_a_wrong_row_of_the_repository_is_refused(
 ) -> None:
     with pytest.raises(neat.Refusal, match=says):
         with_parts(project, PARTS.replace(*change))
+
+
+def test_a_gate_that_cannot_start_is_red_and_the_others_run(
+    project: Project, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = project()
+
+    def broken(run: neat.Run, member: neat.Member, args: object) -> tuple[int, str]:
+        raise subprocess.CalledProcessError(2, ["uv", "run"], stderr="error: no space left\n")
+
+    monkeypatch.setitem(neat.GATE, "types", broken)
+    assert "no space left" in said_no(repo, "types")
+    assert neat.check(repo, [repo.members["."]], ["--only", "types,test"]) == 1
+    assert "1 of 2 say no" in capsys.readouterr().out
+
+    def absent(run: neat.Run, member: neat.Member, args: object) -> tuple[int, str]:
+        raise FileNotFoundError(2, "No such file or directory", "pyright")
+
+    monkeypatch.setitem(neat.GATE, "types", absent)
+    assert "pyright" in said_no(repo, "types")
+
+
+def test_fix_diff_shows_only_the_files_that_are_named(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = project(src__half__one="x = {  }\n", src__half__two="y = {  }\n")
+    member = repo.members["."]
+    neat.fix(neat.Run(repo), member, ["src/half/one.py", "--diff"])
+    shown = capsys.readouterr().out
+    assert "one.py" in shown and "two.py" not in shown and "would change 1 files" in shown
+    neat.fix(neat.Run(repo), member, ["--diff"])
+    assert "would change 2 files" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_taking_the_hooks_out_leaves_a_path_that_is_not_ours(
+    project: Project, installed: bool
+) -> None:
+    repo = project()
+    git(repo.root, "init", "--quiet")
+    if installed:
+        git(repo.root, "config", "core.hooksPath", "before")
+        neat.hooks(repo, [])
+    git(repo.root, "config", "core.hooksPath", "mine")
+    neat.hooks(repo, ["--remove"])
+    assert git(repo.root, "config", "--get", "core.hooksPath").strip() == "mine"
+    assert not (repo.root / ".git" / "neat-hooks").exists()
+
+
+def test_a_borrowed_environment_is_watched_where_it_is(
+    project: Project,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rows = '[members.app]\n[members."lib/one"]\nkind = "library"\nenv = "app"\n'
+    root = project().root
+    for name in ("app", "lib/one"):
+        (root / name).mkdir(parents=True, exist_ok=True)
+        (root / name / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
+    (root / "app/uv.lock").write_text("version = 1\n", encoding="utf-8")
+    repo = project(rows)
+    monkeypatch.chdir(repo.root / "lib/one")
+    fake_uv(tmp_path, monkeypatch, "exit $NEAT_TEST_SAYS")
+    for code in ("1", "0"):
+        monkeypatch.setenv("NEAT_TEST_SAYS", code)
+        neat.enter(repo, ["lib/one"])
+        told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("watch_file")]
+        assert told == [f"watch_file {repo.root}/app/pyproject.toml {repo.root}/app/uv.lock"]
+
+
+def test_two_shells_that_load_at_once_do_not_share_a_file() -> None:
+    text = str(neat.table(neat.TEMPLATES, "wired")["tools/neat/envrc"])
+    assert "$ready.new" not in text and 'mktemp "$ready.XXXXXX"' in text
+
+
+def test_the_program_says_the_python_that_it_needs() -> None:
+    head = (neat.HERE / "neat.py").read_text(encoding="utf-8").splitlines()[:5]
+    assert '# requires-python = ">=3.12"' in head
+
+
+def test_the_readme_of_a_new_project_names_nix_only_with_a_flake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_uv(tmp_path, monkeypatch, "exit 0")
+    monkeypatch.chdir(tmp_path)
+    neat.main(["new", "library", "alone"])
+    text = (tmp_path / "alone/README.md").read_text(encoding="utf-8")
+    assert "make check" in text and not (tmp_path / "alone/flake.nix").exists()
+    assert "nix" not in text.lower() and "|---|---|\n" in text
