@@ -106,7 +106,7 @@ pkgs.runCommand "python-project-test"
     wanted = builtins.toJSON locked;
   }
   ''
-    test "$(${workspace.apps.beat.program})" = tock
+    test "$(${workspace.apps.beat.program} | tail -1)" = "says: tock"
     says() { grep -q -- "$2" "$1/testBuildFailure.log" || { echo "$1 failed for another reason:"; cat "$1/testBuildFailure.log"; exit 1; }; }
     says ${red.ruff} F401
     says ${red.format} "would be reformatted"
