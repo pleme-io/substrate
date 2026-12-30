@@ -12,13 +12,17 @@
 #     inherit nixpkgs substrate;
 #   }) { src = self; kind = "library"; }
 #
-# Takes every parameter of mkPythonProject, plus:
+# A repository of several projects, named in its neat.toml:
+#   outputs = { self, substrate, ... }: substrate.python.workspace { src = self; };
+#
+# Takes every parameter of mkPythonProject (of mkPythonWorkspace for the workspace), plus:
 #   systems     — default: x86_64-linux, aarch64-linux, aarch64-darwin
 #   perSystem   — pkgs: { } of parameters that hold packages (checkInputs,
-#                 shellPackages, overrides)
+#                 shellPackages, overrides); for the workspace under perMember
 {
   nixpkgs,
   substrate,
+  builder ? "mkPythonProject",
 }:
 {
   src,
@@ -34,7 +38,7 @@ let
     let
       pkgs = import nixpkgs { inherit system; };
     in
-    (substrate.libFor { inherit pkgs system; fenix = substrate.inputs.fenix.packages.${system}; }).mkPythonProject
+    (substrate.libFor { inherit pkgs system; fenix = substrate.inputs.fenix.packages.${system}; }).${builder}
       (removeAttrs args [ "systems" "perSystem" ] // perSystem pkgs));
 in
 flakeWrapper.mkFlakeOutputs {

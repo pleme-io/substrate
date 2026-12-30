@@ -1,0 +1,17 @@
+[members."packages/lengths"]
+kind = "library"
+
+[members."packages/marks"]
+kind = "library"
+env = "apps/ruler"
+
+[members."apps/ruler"]
+kind = "tool"
+
+[members."jobs/tick"]
+kind = "tool"
+floor = 90
+off = ["types", "unused"]
+defaults = ["pytest"]
+tools = { hello = "hello" }
+run = { tick = "src.tick", tock = "src.tock" }

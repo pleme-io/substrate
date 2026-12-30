@@ -1,0 +1,19 @@
+[project]
+name = "ruler"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["lengths", "marks"]
+
+[project.scripts]
+ruler = "ruler:main"
+
+[dependency-groups]
+dev = ["deptry>=0.25", "pyright[nodejs]>=1.1.414", "pytest>=9", "pytest-cov>=7", "ruff>=0.17"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+lengths = { path = "../../packages/lengths", editable = true }
+marks = { path = "../../packages/marks", editable = true }

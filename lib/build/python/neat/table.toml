@@ -1,0 +1,115 @@
+floor = 80
+
+[verbs.check]
+help = "everything CI asks, every failure, one summary at the end"
+needs = ["env", "audit"]
+
+[verbs.fix]
+help = "ruff's safe fixes, then format; --diff only shows what would change"
+needs = ["env"]
+
+[verbs.fmt]
+help = "format; --check only says whether something would change"
+needs = ["env"]
+gate = true
+tool = "ruff"
+
+[verbs.lint]
+help = "ruff's rules"
+needs = ["env"]
+gate = true
+tool = "ruff"
+
+[verbs.types]
+help = "pyright"
+needs = ["env"]
+gate = true
+tool = "pyright"
+
+[verbs.test]
+help = "the tests; everything after the verb goes to pytest"
+needs = ["env"]
+gate = true
+tool = "pytest"
+
+[verbs.cover]
+help = "the tests, with coverage against the declared floor"
+needs = ["env"]
+gate = true
+tool = "pytest-cov"
+instead_of = "test"
+
+[verbs.lock]
+help = "uv.lock agrees with pyproject.toml"
+needs = []
+gate = true
+of_the_lock = true
+
+[verbs.unused]
+help = "dependencies nobody imports, imports nobody declares"
+needs = ["env"]
+gate = true
+tool = "deptry"
+
+[verbs.audit]
+help = "known holes of the locked packages, with today's database"
+needs = ["audit"]
+gate = true
+of_the_lock = true
+
+[verbs.wire]
+help = "write the files of this suite again; --check only compares them"
+needs = []
+gate = true
+whole = true
+
+[verbs.update]
+help = "newer locked versions, all or the packages named, and what moved"
+needs = []
+
+[verbs.run]
+help = "start the project, or one of its commands by name"
+needs = ["run"]
+
+[verbs.new]
+help = "start a library, a tool or a service: new <kind> <name>"
+needs = []
+
+[verbs.hooks]
+help = "install the git hooks beside your own; --remove takes them out"
+needs = []
+
+[verbs.help]
+help = "this list"
+needs = []
+
+[defaults.ruff]
+line-length = 100
+
+[defaults.ruff.lint]
+select = [
+  "E4", "E7", "E9", "F", "W",
+  "I", "UP", "B", "BLE", "SIM", "C4", "RUF",
+  "ANN", "PGH",
+  "ASYNC",
+  "S",
+]
+ignore = ["S603", "S606", "S607"]
+unfixable = ["RUF100"]
+
+[defaults.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+"**/test_*.py" = ["S101"]
+
+[defaults.library]
+select = ["T20"]
+
+[defaults.pyright]
+typeCheckingMode = "strict"
+
+[defaults.pytest]
+strict = ["--strict-markers", "--strict-config"]
+filterwarnings = ["-W", "error"]
+
+[quick]
+pytest = ["-x", "-q"]

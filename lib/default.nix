@@ -1633,12 +1633,14 @@ in rec {
   #   project = substrateLib.mkPythonProject { src = ./.; kind = "service"; };
   # or as a whole flake:
   #   outputs = { self, substrate, ... }: substrate.python.service { src = self; };
+  # mkPythonWorkspace takes a repository of several projects, named in its neat.toml:
+  #   outputs = { self, substrate, ... }: substrate.python.workspace { src = self; };
   pythonProjectBuilder = ./build/python/project.nix;
   pythonProjectFlakeBuilder = ./build/python/project-flake.nix;
 
-  mkPythonProject =
+  inherit (
     if pythonInputs == null then
-      throw "mkPythonProject: pass `pythonInputs` ({ uv2nix, pyproject-nix, pyproject-build-systems }), or take it from substrate.lib.<system> or substrate.libFor"
+      throw "mkPythonProject, mkPythonWorkspace: pass `pythonInputs` ({ uv2nix, pyproject-nix, pyproject-build-systems }), or take it from substrate.lib.<system> or substrate.libFor"
     else
       (import ./build/python/project.nix {
         inherit pkgs;
@@ -1646,7 +1648,8 @@ in rec {
         hardened = ociHardenedModule;
         cveGate = cveGateModule;
         inherit tataraScript;
-      }).mkPythonProject;
+      })
+  ) mkPythonProject mkPythonWorkspace;
 
   # ============================================================================
   # PYTHON PACKAGE BUILDER (standalone import path)

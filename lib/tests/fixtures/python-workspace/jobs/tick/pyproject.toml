@@ -1,0 +1,11 @@
+[project]
+name = "tick"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["pyyaml>=6"]
+
+[dependency-groups]
+dev = ["pytest>=9", "pytest-cov>=7", "ruff>=0.17"]
+
+[tool.coverage.run]
+source = ["src"]

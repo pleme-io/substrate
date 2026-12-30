@@ -371,8 +371,12 @@ jobs:
         run: nix build --no-link -L '.#checks.x86_64-linux.go-module-integration-stores'
       - name: checks.kind-run (lib/build/helm/kind-run — the kind chart runner's plan, failure path and cleanup)
         run: nix build --no-link -L '.#checks.x86_64-linux.kind-run'
-      - name: checks.python-project (lib/build/python/project.nix — the good fixtures pass, each broken one fails its own check, the closure holds the versions of uv.lock)
+      - name: checks.python-project (lib/build/python — one project of each kind and a workspace pass every verb, each verb is seen red, new writes the examples, the suite passes its own checks, the closure holds the versions of uv.lock)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project'
+      - name: checks.python-neat-shell (lib/build/python/neat — .envrc takes nix, or uv when nix is missing or refused, or says what to install)
+        run: nix build --no-link -L '.#checks.x86_64-linux.python-neat-shell'
+      - name: checks.python-neat-both-ways (lib/build/python/neat — with git, make and uv alone, make check gives the results of nix run .#check, clean and with three planted faults)
+        run: nix build --no-link -L '.#checks.x86_64-linux.python-neat-both-ways'
       - name: checks.python-project-image (lib/build/python/project.nix — the service image has no shell, runs as 65532, stays small, and the CVE scan is green, and red with the old interpreter, one patch less, one broken probe or a planted package)
         run: nix build --no-link -L '.#checks.x86_64-linux.python-project-image'
       - name: checks.patch-proof (lib/security/patch-proof.nix — a finding is accepted only on a patch of the interpreter in the image whose probe passes there and fails without it)
