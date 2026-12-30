@@ -22,15 +22,17 @@ shell=${member//\//-} way=${NEAT_SHELL:-auto} ready=$(direnv_layout_dir)/nix-she
 
 nix_ready() {
   [[ -f $root/flake.nix ]] && has nix || return 1
-  local file fresh=1 refused=${ready%/*}/nix-refused
+  local file fresh=1 refused=${ready%/*}/nix-refused pending
   for file in "${watched[@]}"; do [[ ! -e $file || $ready -nt $file ]] || fresh=; done
   [[ $fresh && -e $ready ]] && return
   [[ $(find "$refused" -mmin -60 2>/dev/null) && $refused -nt $root/flake.lock ]] && return 1
   mkdir -p "${ready%/*}"
   log_status "neat: asking nix for the shell, the first time takes a while"
+  pending=$(mktemp "$ready.XXXXXX") || return 1
   GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -oBatchMode=yes -oConnectTimeout=5" \
-    nix print-dev-env --profile "${ready%/*}/nix-profile" "$root#$shell" 2>/dev/null </dev/null >"$ready.new" &&
-    mv "$ready.new" "$ready" && return
+    nix print-dev-env --profile "${ready%/*}/nix-profile" "$root#$shell" 2>/dev/null </dev/null >"$pending" &&
+    mv "$pending" "$ready" && return
+  rm -f "$pending"
   touch "$refused"
   return 1
 }
