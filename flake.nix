@@ -486,6 +486,7 @@ EOF2
           # the lockfile path) fails 3 tests including
           # `lockfile-never-forces-mkTests`; making the opt-out accept a
           # bare `enable = false` fails the two reason-required negatives.
+          rust-scannable = import ./lib/build/rust/tests/scannable-check.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
           rust-test-check =
             (import ./lib/build/rust/tests/test-check-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
 

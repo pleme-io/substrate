@@ -177,7 +177,42 @@ let
   # native one is on PATH.
   injectCommand = { auditData, target, objcopy ? "objcopy" }:
     "${objcopy} --add-section .dep-v0=${auditData}/dep-v0.z --set-section-flags .dep-v0=noload,readonly ${target}";
+
+  # One program of a package, scannable: its own copy with the section in it, and nothing
+  # else of the package's closure. The scan of an image that holds it reads the lock file's
+  # crates instead of nothing.
+  #
+  # `sealed`: the program is a blue appliance, a runner with its payload appended (body |
+  # digest 32 | body length u64 LE | "blueapp1"). objcopy writes the ELF alone and would
+  # drop it, so the seal is taken off, and put back behind the new runner; blue reads it
+  # from the end of the file, after any prefix.
+  mkScannable = pkgs: { package, program, lockFile, rootCrate, sealed ? false }:
+    let
+      auditData = mkCargoAuditData pkgs { name = program; inherit lockFile rootCrate; };
+      inject = injectCommand {
+        inherit auditData;
+        target = "runner";
+        objcopy = "${pkgs.binutils}/bin/objcopy";
+      };
+    in
+    pkgs.runCommand "${program}-scannable" { passthru = { inherit auditData sealed; }; } (''
+      mkdir -p $out/bin
+      whole=${package}/bin/${program}
+    '' + (if sealed then ''
+      [ "$(tail -c 8 $whole)" = blueapp1 ] || { echo "${program}: no seal of a blue appliance at its end" >&2; exit 1; }
+      seal=$(( $(tail -c 16 $whole | head -c 8 | od -An -tu8 --endian=little) + 48 ))
+      head -c -$seal $whole > runner
+      tail -c $seal $whole > seal
+    '' else ''
+      cat $whole > runner
+      : > seal
+    '') + ''
+      chmod +x runner
+      ${inject}
+      cat runner seal > $out/bin/${program}
+      chmod 0755 $out/bin/${program}
+    '');
 in
 {
-  inherit mkCargoAuditData injectCommand;
+  inherit mkCargoAuditData injectCommand mkScannable;
 }
