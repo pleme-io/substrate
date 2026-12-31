@@ -39,6 +39,10 @@ on:
         description: "Binary / crate name (used for `cargo build --bin` and artefact names)"
         type: string
         required: true
+      intelMac:
+        description: "Also build and release the Intel Mac (x86_64-apple-darwin) binary. Off since 2026-12-31."
+        type: boolean
+        default: false
       publishCrate:
         description: "After binaries are released, also `cargo publish` to crates.io"
         type: boolean
@@ -68,22 +72,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - slug: darwin-arm64
-            # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
-            runner: macos-14
-            rust_target: aarch64-apple-darwin
-          - slug: darwin-x86_64
-            # runner-policy: allow a native darwin build; the self-hosted pool is linux x86_64 only
-            runner: macos-13
-            rust_target: x86_64-apple-darwin
-          - slug: linux-x86_64
-            runner: ${{ github.event.repository.private && 'pleme-private' || 'ubuntu-24.04' }}
-            rust_target: x86_64-unknown-linux-gnu
-          - slug: linux-arm64
-            # runner-policy: allow a native linux arm64 build; the self-hosted pool is linux x86_64 only
-            runner: ubuntu-24.04-arm
-            rust_target: aarch64-unknown-linux-gnu
+        # runner-policy: allow native darwin and linux arm64 builds; the self-hosted pool is linux x86_64 only
+        include: ${{ fromJSON(format('[{0}{1}{2}]',
+          '{"slug":"darwin-arm64","runner":"macos-14","rust_target":"aarch64-apple-darwin"},',
+          inputs.intelMac && '{"slug":"darwin-x86_64","runner":"macos-13","rust_target":"x86_64-apple-darwin"},' || '',
+          github.event.repository.private
+          && '{"slug":"linux-x86_64","runner":"pleme-private","rust_target":"x86_64-unknown-linux-gnu"},{"slug":"linux-arm64","runner":"ubuntu-24.04-arm","rust_target":"aarch64-unknown-linux-gnu"}'
+          || '{"slug":"linux-x86_64","runner":"ubuntu-24.04","rust_target":"x86_64-unknown-linux-gnu"},{"slug":"linux-arm64","runner":"ubuntu-24.04-arm","rust_target":"aarch64-unknown-linux-gnu"}')) }}
     steps:
       - uses: actions/checkout@v4
 

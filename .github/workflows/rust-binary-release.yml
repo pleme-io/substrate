@@ -1,6 +1,6 @@
 # Reusable workflow: cross-arch Rust binary release.
 #
-#   build (matrix: linux/macOS × x86_64/aarch64)
+#   build (matrix: linux × x86_64/aarch64, macOS × aarch64; intel-mac: true adds macOS × x86_64)
 #     -> attach binaries + .sha256 to GitHub Release on `v*` tag push
 #     -> (opt-in) also assemble + attach desktop app packages:
 #          macOS  → <AppName>-<version>-macos-<arch>.dmg  (drag-to-Applications)
@@ -128,6 +128,10 @@ on:
         type: boolean
         default: false
         description: "When true, pass --no-default-features to cargo build"
+      intel-mac:
+        type: boolean
+        default: false
+        description: "Also build and release the Intel Mac (x86_64-apple-darwin) binary. Off since 2026-12-31."
       matrix-include:
         type: string
         default: ""
@@ -274,9 +278,12 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.matrix-include != ''
           && inputs.matrix-include
-          || (inputs.linux-libc == 'musl'
-          && '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-musl","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]'
-          || '[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-gnu","suffix":"linux-aarch64"},{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}]')) }}
+          || format('[{0},{1}{2}]',
+          inputs.linux-libc == 'musl'
+          && '{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-musl","suffix":"linux-aarch64"}'
+          || '{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","suffix":"linux-x86_64"},{"os":"ubuntu-latest","target":"aarch64-unknown-linux-gnu","suffix":"linux-aarch64"}',
+          inputs.intel-mac && '{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64"},' || '',
+          '{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64"}')) }}
     runs-on: ${{ (inputs.builder == 'nix' || !(contains(matrix.target, 'apple-darwin') && !(inputs.builder == 'cargo' && vars.PLEME_DARWIN_CI == 'on')) == false) && (inputs.runner != '' && inputs.runner || (github.event.repository.private && (vars.PRIVATE_BUILDER_RUNNER || 'pleme-private') || (github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_PUBLIC_DEFAULT || 'pleme-public-org'))) || matrix.os }}
     steps:
       - id: token
