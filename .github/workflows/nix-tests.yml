@@ -744,6 +744,8 @@ jobs:
       - name: build/go/tests/lockfile-delta-schema-test.nix (24 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-gen-lock-schema'
 
+      - name: build/go/tests/terraform-provider-test.nix (8 assertions)
+        run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-terraform-provider'
       - name: build/go/tests/package-builder-ferrite-test.nix (16 assertions)
         run: nix build --no-link -L '.#checks.x86_64-linux.eval-suite-build-go-package-builder-ferrite'
 

@@ -645,6 +645,13 @@ in rec {
   goToolBuilder = ./build/go/tool.nix;
 
   # ============================================================================
+  # TERRAFORM PROVIDER BUILDER (standalone import path)
+  # ============================================================================
+  # One provider from its source: hardened package set, every module floor raised,
+  # symbols kept for the scanner. A row of data for each provider, no recipe.
+  terraformProviderBuilder = ./build/go/terraform-provider.nix;
+
+  # ============================================================================
   # NPM TOOL BUILDER (standalone import path)
   # ============================================================================
   # The npm sibling of goToolBuilder above — reusable pattern for building
