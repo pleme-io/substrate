@@ -675,3 +675,13 @@ def test_a_name_with_a_word_that_python_keeps_in_it_is_one(project: Project) -> 
     repo = with_parts(project)
     assert neat.main(["new", "loop", "import-alerts"]) == 0
     assert (repo.root / "src/loops/import_alerts.py").exists()
+
+
+def test_a_fault_in_the_parts_is_said_and_not_hidden(project: Project) -> None:
+    repo = with_parts(project)
+    (repo.root / "neat.toml").write_text('[new.parts.loop]\nhelp = "a background loop"\n')
+    before = sorted(repo.root.rglob("*"))
+    for args in (["loop", "say-hello"], ["library", "say-hello"]):
+        with pytest.raises(neat.Refusal, match=r"new\.parts\.loop.*from"):
+            neat.main(["new", *args])
+    assert sorted(repo.root.rglob("*")) == before

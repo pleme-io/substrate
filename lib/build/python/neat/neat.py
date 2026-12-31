@@ -41,6 +41,10 @@ class Refusal(Exception):
     pass
 
 
+class NoRepository(Refusal):
+    """There is none here. A repository with a fault in its settings is another refusal."""
+
+
 def table(value: object, *path: str) -> Toml:
     for key in path:
         value = cast("Toml", value).get(key) if isinstance(value, dict) else None
@@ -283,7 +287,7 @@ def find_root(start: Path) -> Path:
     projects = [p for p in above if (p / "pyproject.toml").exists()]
     if marked or projects:
         return (marked or projects)[0]
-    raise Refusal(f"{start}: no neat.toml and no pyproject.toml here or above")
+    raise NoRepository(f"{start}: no neat.toml and no pyproject.toml here or above")
 
 
 def load() -> Repo:
@@ -1017,12 +1021,12 @@ def new_part(repo: Repo, part: Part, given: str) -> int:
 
 def new(args: list[str]) -> int:
     try:
-        around: Repo | None = load()
-    except Refusal:
-        around = None
-    parts = own_parts(around.config) if around else {}
-    if around and len(args) == 2 and args[0] in parts:
-        return new_part(around, parts[args[0]], args[1])
+        repo: Repo | None = load()
+    except NoRepository:
+        repo = None
+    parts = own_parts(repo.config) if repo else {}
+    if repo and len(args) == 2 and args[0] in parts:
+        return new_part(repo, parts[args[0]], args[1])
     if len(args) != 2 or args[0] not in KINDS:
         own = "".join(f"\n  {part.name:10} {part.help}" for part in parts.values())
         raise Refusal(f"new <{'|'.join([*parts, *KINDS])}> <name>{own}")
@@ -1031,10 +1035,6 @@ def new(args: list[str]) -> int:
     target = Path.cwd() / where
     if target.exists():
         raise Refusal(f"{target} exists")
-    try:
-        repo: Repo | None = load()
-    except Refusal:
-        repo = None
     if repo and "." in repo.members:
         raise Refusal(
             f"{repo.root} is one project; members need a neat.toml that names directories"
