@@ -43,6 +43,20 @@ let
       (throws (duckdb.settingsFor { profile = "interactive"; hardware = { }; }))
       "hardware facts are declared, so an empty declaration is an error, not a default")
 
+    (testHelpers.mkTest "unpinned-extension-throws"
+      (throws (duckdb.extensionPin { version = "1.5.2"; system = "x86_64-linux"; name = "spatial"; })
+        && throws (duckdb.extensionPin { version = "0.0.0"; system = "x86_64-linux"; name = "httpfs"; })
+        && throws (duckdb.extensionPin { version = "1.5.2"; system = "riscv64-linux"; name = "httpfs"; }))
+      "an extension, DuckDB version or system without a pinned hash must not evaluate")
+
+    (testHelpers.mkTest "every-pinned-version-holds-the-same-extensions"
+      (lib.all
+        (row: lib.all
+          (system: builtins.attrNames row.${system} == [ "fts" "httpfs" "vss" ])
+          (builtins.attrNames duckdb.pins.platforms))
+        (builtins.attrValues duckdb.pins.hashes))
+      "a version bump pins every extension for every system, or a consumer breaks on one machine only")
+
     # ── What the profiles render (the measured defects they fix) ──────
     (testHelpers.mkTest "spills-go-to-tmpdir-not-cwd"
       (has "getenv('TMPDIR')" (duckdb.render shell) && has "getenv('TMPDIR')" (duckdb.render build))

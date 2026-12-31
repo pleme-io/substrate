@@ -43,6 +43,12 @@
 #   hardware  = { memoryGiB = 48; performanceCores = 10; efficiencyCores = 4; scratchGiB = 8; };
 #   shell     = duckdbLib.wrap { inherit pkgs; settings = duckdbLib.settingsFor { profile = "interactive"; inherit hardware; }; };
 #   builder   = duckdbLib.wrap { inherit pkgs; settings = duckdbLib.settingsFor { profile = "build";       inherit hardware; }; };
+#   reader    = duckdbLib.wrap { inherit pkgs settings; extensions = [ "httpfs" ]; };
+#
+# `extensions` are DuckDB's own signed files, pinned by hash in
+# duckdb-extensions.nix, one row per DuckDB version and system. The wrapped
+# duckdb then loads them from the store and never downloads one. Off by default:
+# without it, extensions come from ~/.duckdb as before.
 #
 # An unknown setting name, or a value of the wrong kind, is an EVAL error —
 # DuckDB would only reject it when the file is loaded, on the machine, later.
@@ -62,6 +68,9 @@ let
     preserve_insertion_order = [ "bool" ];
     enable_progress_bar = [ "bool" ];
     allocator_background_threads = [ "bool" ];
+    extension_directory = [ "string" ];
+    autoinstall_known_extensions = [ "bool" ];
+    autoload_known_extensions = [ "bool" ];
   };
 
   # A value is a plain int/bool/string, `{ size = "8GiB"; }`, or `{ sql = "…"; }`.
@@ -134,9 +143,11 @@ let
       temp_directory = scratchDir;
     };
   };
+
+  pins = import ./duckdb-extensions.nix;
 in
 rec {
-  inherit known profiles;
+  inherit known profiles pins;
 
   # settingsFor { profile = "interactive" | "build"; hardware; overrides ? {} }
   settingsFor = { profile, hardware, overrides ? { } }:
@@ -153,15 +164,55 @@ rec {
   initFile = { pkgs, settings, name ? "duckdb-settings" }:
     pkgs.writeText "${name}.sql" (render settings);
 
+  extensionPin = { version, system, name }:
+    let
+      row = pins.hashes.${version} or (throw "duckdb: no extension is pinned for DuckDB ${version} (pinned: ${lib.concatStringsSep ", " (builtins.attrNames pins.hashes)})");
+      held = row.${system} or (throw "duckdb: no extension is pinned for ${system}");
+    in
+    {
+      platform = pins.platforms.${system} or (throw "duckdb: no extension is pinned for ${system}");
+      hash = held.${name} or (throw "duckdb: extension '${name}' is not pinned (pinned: ${lib.concatStringsSep ", " (builtins.attrNames held)})");
+    };
+
+  extensionFiles = { pkgs, version, extensions }:
+    let
+      inherit (pkgs.stdenv.hostPlatform) system;
+      place = name:
+        let
+          pin = extensionPin { inherit version system name; };
+          file = pkgs.fetchurl {
+            url = "https://extensions.duckdb.org/v${version}/${pin.platform}/${name}.duckdb_extension.gz";
+            inherit (pin) hash;
+          };
+        in
+        ''
+          mkdir -p $out/v${version}/${pin.platform}
+          gzip -dc ${file} > $out/v${version}/${pin.platform}/${name}.duckdb_extension
+        '';
+    in
+    pkgs.runCommand "duckdb-extensions-${version}" { dontFixup = true; } (lib.concatMapStrings place extensions);
+
+  extensionSettings = { pkgs, version, extensions }: {
+    extension_directory = "${extensionFiles { inherit pkgs version extensions; }}";
+    autoinstall_known_extensions = false;
+    autoload_known_extensions = true;
+  };
+
   # A `duckdb` that loads the settings in every mode (-c, -f, stdin, a
   # terminal). passthru.settings/.init let a consumer show or test them.
-  wrap = { pkgs, settings, duckdb ? pkgs.duckdb, name ? "duckdb" }:
-    let init = initFile { inherit pkgs settings; name = "${name}-settings"; }; in
+  wrap = { pkgs, settings, duckdb ? pkgs.duckdb, name ? "duckdb", extensions ? [ ] }:
+    let
+      held = settings // lib.optionalAttrs (extensions != [ ]) (extensionSettings {
+        inherit pkgs extensions;
+        inherit (duckdb) version;
+      });
+      init = initFile { inherit pkgs; settings = held; name = "${name}-settings"; };
+    in
     pkgs.runCommand name
       {
         nativeBuildInputs = [ pkgs.makeWrapper ];
         meta.mainProgram = "duckdb";
-        passthru = { inherit settings init duckdb; };
+        passthru = { inherit init duckdb; settings = held; };
       } ''
       mkdir -p $out/bin
       makeWrapper ${duckdb}/bin/duckdb $out/bin/duckdb --add-flags "-init ${init}"

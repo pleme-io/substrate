@@ -631,6 +631,37 @@ EOF2
               cp got $out
             '';
 
+          duckdb-extensions =
+            let
+              d = import ./lib/duckdb.nix { inherit (nixpkgs) lib; };
+              reader = d.wrap {
+                inherit pkgs;
+                settings = { };
+                extensions = [ "fts" "httpfs" "vss" ];
+              };
+            in
+            pkgs.runCommand "duckdb-extensions-test"
+              {
+                nativeBuildInputs = [ pkgs.static-web-server reader ];
+                __darwinAllowLocalNetworking = true;
+              } ''
+              export HOME=$TMPDIR
+              mkdir -p root/shelf
+              duckdb -c "copy (select i as id, [i, 1.0]::float[2] as v from range(5) t(i)) to 'root/shelf/part.parquet'"
+              static-web-server --host 127.0.0.1 --port 18090 --root root --log-level error &
+              server=$!
+              trap "kill $server" EXIT
+              for i in 1 2 3 4 5 6 7 8 9 10; do (exec 3<>/dev/tcp/127.0.0.1/18090) 2>/dev/null && break; sleep 0.3; done
+              duckdb -csv -noheader -c "
+                create secret (type s3, key_id 'k', secret 's', endpoint '127.0.0.1:18090', url_style 'path', use_ssl false);
+                load vss; load fts;
+                select id from 's3://shelf/part.parquet' order by array_cosine_distance(v, [0, 1]::float[2]) limit 3" | tail -3 > got
+              printf '0\n1\n2\n' > want
+              cmp got want
+              test ! -e $HOME/.duckdb/extensions
+              cp got $out
+            '';
+
           # ── The "can the cargo-test job ENTER the devShell?" gate ──────
           # Policy INTENDED for `.github/workflows/nix-devshell-cargo-test.yml`,
           # exposed as `devshellPreflightPath` below.
