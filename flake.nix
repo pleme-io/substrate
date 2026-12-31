@@ -655,7 +655,7 @@ EOF2
               duckdb -csv -noheader -c "
                 create secret (type s3, key_id 'k', secret 's', endpoint '127.0.0.1:18090', url_style 'path', use_ssl false);
                 load vss; load fts;
-                select id from 's3://shelf/part.parquet' order by array_cosine_distance(v, [0, 1]::float[2]) limit 3" | tail -3 > got
+                select id from 's3://shelf/part.parquet' order by array_cosine_distance(v::float[2], [0, 1]::float[2]) limit 3" | tail -3 > got
               printf '0\n1\n2\n' > want
               cmp got want
               test ! -e $HOME/.duckdb/extensions
