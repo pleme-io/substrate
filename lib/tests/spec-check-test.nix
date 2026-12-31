@@ -20,8 +20,11 @@ let
     "a builder that knows no source gains nothing" = names { } == [ "build" ];
     "outputs made without the wrapper gain it the same way" =
       builtins.attrNames (specCheck.withSpec { inherit pkgs system; src = fixture; } { checks.lint = 1; }).checks == [ "lint" "spec" ];
-    "and are left as they were without a spec" =
-      specCheck.withSpec { inherit pkgs system; src = ./.; } { apps = 1; } == { apps = 1; };
+    "and gain no check without a spec" =
+      specCheck.withSpec { inherit pkgs system; src = ./.; } { apps = 1; } == { apps = 1; checks = { }; };
+    "a flake that passes itself as the source does not loop" =
+      let self = specCheck.withSpec { inherit pkgs system; src = self; } { apps = 1; } // { outPath = fixture; };
+      in builtins.attrNames self.checks == [ "spec" ];
     "a source that has to be built first is never read" = !(specCheck.applies (pkgs.runCommand "unbuilt" { } "exit 1"));
     "nor is one spelled as text" = !(specCheck.applies "${pkgs.runCommand "unbuilt" { } "exit 1"}");
   };

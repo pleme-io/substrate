@@ -40,7 +40,5 @@ rec {
     else { };
 
   withSpec = { pkgs, system, src }: outputs:
-    if applies src
-    then outputs // { checks = checksFor { inherit pkgs system src; } // (outputs.checks or { }); }
-    else outputs;
+    outputs // { checks = checksFor { inherit pkgs system src; } // (outputs.checks or { }); };
 }
