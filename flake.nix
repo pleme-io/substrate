@@ -129,8 +129,10 @@
     fenix,
     ...
   }: let
-    systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+    platforms = import ./lib/systems.nix;
+    systems = [ "x86_64-linux" "aarch64-linux" ] ++ platforms.darwin;
     eachSystem = f: nixpkgs.lib.genAttrs systems f;
+    eachDeclared = f: nixpkgs.lib.genAttrs platforms.declared f;
 
     sdlc = import ./lib/util/sdlc-parts.nix { inherit (nixpkgs) lib; };
 
@@ -1045,7 +1047,7 @@ EOF2
         # go-toolchain-pin.json, the fenix data/stable.json analogue), so a
         # fleet-wide compiler bump is a two-field diff here, not a lock bump and
         # not a resolution at eval.
-        goToolchains = eachSystem (system: { stable = goToolchainFor system; });
+        goToolchains = eachDeclared (system: { stable = goToolchainFor system; });
 
         # ── formatters — the one per-language formatter registry ────────────
         # lib/formatters.nix. Built from SUBSTRATE's nixpkgs and the fleet
@@ -1059,7 +1061,7 @@ EOF2
 
         # Per-system library and overlay exports
         # Consumers access as: substrate.lib.${system}, substrate.rustOverlays.${system}.rust
-        lib = { systems = import ./lib/systems.nix; } // eachSystem (system: let
+        lib = { systems = platforms; } // eachDeclared (system: let
           rustOverlay = import ./lib/build/rust/overlay.nix;
           pkgs = import nixpkgs {
             inherit system;
@@ -1095,7 +1097,7 @@ EOF2
         # NOTE: Named `rustOverlays` (not `overlays`) because flake-parts reserves
         # `flake.overlays` for nixpkgs overlay functions (final: prev: { ... }).
         # Per-system attrsets like this would fail the overlay type check.
-        rustOverlays = eachSystem (system: {
+        rustOverlays = eachDeclared (system: {
           rust = (import ./lib/build/rust/overlay.nix).mkRustOverlay { inherit fenix system; };
         });
 
@@ -1109,7 +1111,7 @@ EOF2
         # inherits it too. Reach for the per-derivation `goToolchain` seam first
         # (`substrate.goToolchains.${system}.stable` into one builder); use this
         # only when a consumer genuinely wants one answer for a whole package set.
-        goOverlays = eachSystem (system: {
+        goOverlays = eachDeclared (system: {
           go = (import ./lib/build/go/overlay.nix).mkGoOverlay {
             goToolchain = goToolchainFor system;
           };

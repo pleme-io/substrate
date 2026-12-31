@@ -274,6 +274,6 @@ hmHelpers = import "${substrate}/lib/hm/service-helpers.nix" { lib = nixpkgs.lib
 - Edition 2024, Rust 1.89.0+, MIT, clippy pedantic for all Rust
 - Use `mkShellNoCC` for dev shells (not `mkShell`)
 - Always follow nixpkgs through: `inputs.substrate.inputs.nixpkgs.follows = "nixpkgs"`
-- Supported systems: x86_64-linux, aarch64-linux, x86_64-darwin, aarch64-darwin
+- Supported systems: declared once in `lib/systems.nix`, one `enable` per platform (x86_64-darwin is off)
 - flake-parts for monorepos, plain flake outputs for single-product repos
 - All repos are PUBLIC on GitHub

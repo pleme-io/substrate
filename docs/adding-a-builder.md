@@ -210,7 +210,7 @@ For patterns used by many repos, create a zero-boilerplate flake wrapper:
   name,
   ...
 }: let
-  systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+  systems = (import ../../systems.nix).all;
   eachSystem = f: nixpkgs.lib.genAttrs systems f;
 in {
   packages = eachSystem (system: let

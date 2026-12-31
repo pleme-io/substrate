@@ -129,8 +129,8 @@ forge-gen has no bidama or blue surface. It is not part of this design.
 ### 4.2 Per-platform outputs
 
 - The engine emits `packages`, `apps` and `checks` for `x86_64-linux`,
-  `aarch64-linux`, `x86_64-darwin` and `aarch64-darwin`. Measured:
-  `nix flake show` on `bidama-angou` lists all four.
+  `aarch64-linux` and `aarch64-darwin`; `x86_64-darwin` is declared off in
+  substrate `lib/systems.nix` (2026-12-31).
 - CI builds the Linux systems on plo. `x86_64-linux` is the gate.
   `aarch64-linux` is an assurance-tier leg on the tag.
 - Darwin is configured off in CI by the org variable `PLEME_DARWIN_CI` (unset

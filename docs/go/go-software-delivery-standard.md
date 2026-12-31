@@ -7096,7 +7096,7 @@ verified-but-not-yet-promoted state, and `Promoted` is the terminal-ok.
   missing), and the InputStruct round-trips over synthetic `INPUT_*` env without
   error. (Realizes [NAME-12](#dimension-naming-name).)
 - **`G_BinaryCrossBuilt`** — the Go binary built for every target in `systems`
-  (default `[aarch64-darwin, x86_64-darwin, x86_64-linux, aarch64-linux]` per
+  (default `[aarch64-darwin, x86_64-linux, aarch64-linux]` per
   `action-release-flake.nix`) via `tool-release-flake.nix`, with `vendorHash` a
   concrete sha256 (not a placeholder) and version ldflags injected; each artifact's
   GOOS/GOARCH matches its target. PURE over the recorded BuildManifest.

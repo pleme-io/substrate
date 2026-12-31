@@ -54,12 +54,7 @@ let
     inherit libraryName src extraOverlay;
   } // (if module != null then { inherit module; } else {}));
 
-  systems = [
-    "x86_64-linux"
-    "aarch64-linux"
-    "x86_64-darwin"
-    "aarch64-darwin"
-  ];
+  systems = [ "x86_64-linux" "aarch64-linux" ] ++ (import ../../systems.nix).darwin;
   eachSystem = nixpkgs.lib.genAttrs systems;
 
   # Per-system apps for engate-verify (re-runs the attestation chain).

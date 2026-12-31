@@ -48,10 +48,7 @@
 
   # Optional list of systems to build for. Defaults to the standard
   # pleme-io quartet.
-  systems ? (import ../../systems.nix).linux ++ [
-    "x86_64-darwin"
-    "aarch64-darwin"
-  ],
+  systems ? (import ../../systems.nix).all,
 }@cfg:
 
 flake-utils.lib.eachSystem cfg.systems (system: let

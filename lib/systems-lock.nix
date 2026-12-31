@@ -8,7 +8,8 @@ let
   names = p: f: lib.any (listed p) (lib.splitString "\n" (builtins.readFile f));
 in
 rec {
-  offenders = files: lib.concatMap (p: map (f: "${toString f}: ${p}") (lib.filter (names p) files)) off;
+  offendersOf = platforms: files: lib.concatMap (p: map (f: "${toString f}: ${p}") (lib.filter (names p) files)) platforms;
+  offenders = offendersOf off;
   check = { pkgs, name ? "linux-platforms", files }:
     let o = offenders files; in
     if o == [ ] then

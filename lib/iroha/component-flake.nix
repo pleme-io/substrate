@@ -26,7 +26,7 @@
 #                             already-imported module VALUE (verbatim);
 #     package ? null        — pkgs -> drv;
 #     overlay ? null        — final: prev: attrs (verbatim);
-#     systems ? [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+#     systems ? (import ../systems.nix).all;
 #     extraDevShellPackages ? (_pkgs: [ ]);
 #     extraChecks ? (_pkgs: { });
 #     extraApps ? (_pkgs: { })  — exact twin of extraChecks: pkgs -> attrset
@@ -117,10 +117,7 @@ let
     "nixos"
     "darwin"
   ];
-  defaultSystems = (import ../systems.nix).linux ++ [
-    "x86_64-darwin"
-    "aarch64-darwin"
-  ];
+  defaultSystems = (import ../systems.nix).all;
 
   mkComponentFlake =
     args:

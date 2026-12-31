@@ -62,7 +62,7 @@
   modules ? {},
   package ? null,
   overlay ? null,
-  systems ? (import ../../../systems.nix).linux ++ [ "x86_64-darwin" "aarch64-darwin" ],
+  systems ? (import ../../../systems.nix).all,
   extraDevShellPackages ? (_pkgs: []),
   extraChecks ? (_pkgs: {}),
   # The option path under which a module's `enable` flag lives. Default is

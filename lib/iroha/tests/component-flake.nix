@@ -276,10 +276,7 @@ in
       name = "blackmatter-foo";
       description = "Foo component";
       shortName = "foo";
-      systems = (import ../../systems.nix).linux ++ [
-        "x86_64-darwin"
-        "aarch64-darwin"
-      ];
+      systems = (import ../../systems.nix).all;
       hasHomeManagerModule = true;
       hasNixosModule = true;
       hasDarwinModule = true;

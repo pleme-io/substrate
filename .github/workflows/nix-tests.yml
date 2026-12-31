@@ -232,7 +232,9 @@ jobs:
 
       - name: substrate's packages.<system>.gen evaluates on every system without building
         run: |
-          for s in x86_64-linux aarch64-linux x86_64-darwin aarch64-darwin; do
+          systems=$(nix eval --raw .#packages --apply 'p: toString (builtins.attrNames p)')
+          test -n "$systems"
+          for s in $systems; do
             nix eval --option allow-import-from-derivation false --raw ".#packages.$s.gen.drvPath"; echo
           done
 

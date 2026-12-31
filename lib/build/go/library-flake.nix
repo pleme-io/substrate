@@ -51,7 +51,7 @@
 }:
 {
   name,
-  systems ? ["aarch64-darwin" "x86_64-darwin" "x86_64-linux" "aarch64-linux"],
+  systems ? (import ../../systems.nix).darwin ++ ["x86_64-linux" "aarch64-linux"],
   src,
   modRoot ? null,
   module ? null,

@@ -56,7 +56,7 @@
   self,
   sharedInputs,
   subTools,
-  systems ? [ "aarch64-darwin" "x86_64-darwin" ] ++ (import ../systems.nix).linux,
+  systems ? (import ../systems.nix).all,
   extraOutputs ? (_: {}),
 }:
 let

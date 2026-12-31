@@ -39,7 +39,7 @@
 }:
 {
   toolName,
-  systems ? ["aarch64-darwin" "x86_64-darwin"] ++ (import ./systems.nix).linux,
+  systems ? (import ./systems.nix).all,
   src,
   cliEntry ? "cli.js",
   binName ? toolName,

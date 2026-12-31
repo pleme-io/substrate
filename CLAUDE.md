@@ -332,7 +332,7 @@ is a build artifact, never hand-edited or cached between runs.
 ### Nix
 
 - Always follow nixpkgs through: `inputs.substrate.inputs.nixpkgs.follows = "nixpkgs"`
-- Supported systems: `x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, `aarch64-darwin`
+- Supported systems: declared once in `lib/systems.nix` (`enable` per platform; `x86_64-darwin` is off since 2026-12-31)
 - Use `mkShellNoCC` for dev shells (not `mkShell`)
 - flake-parts for monorepos, plain flake outputs for single-product repos
 
