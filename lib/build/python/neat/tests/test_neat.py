@@ -277,15 +277,20 @@ def test_the_hooks_of_a_person_run_first(project: Project, tmp_path: Path, scope
     assert left == (str(held) if scope == "local" else "")
 
 
-def test_members_are_chosen_by_name_and_by_place(
-    project: Project, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def with_two(project: Project, config: str) -> neat.Repo:
     root = project().root
     for name in ("one", "two"):
         (root / name).mkdir()
         (root / name / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
         (root / name / "uv.lock").write_text("version = 1\n", encoding="utf-8")
-    repo = project("[members.one]\n[members.two]\n")
+    return project(config)
+
+
+def test_members_are_chosen_by_name_and_by_place(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = with_two(project, "[members.one]\n[members.two]\n")
+    root = repo.root
     assert [m.name for m in neat.chosen(repo, ["-k", "x"])[0]] == ["one", "two"]
     assert neat.chosen(repo, ["two", "-k", "x"]) == ([repo.members["two"]], ["-k", "x"])
     monkeypatch.chdir(root / "one")
@@ -685,3 +690,30 @@ def test_a_fault_in_the_parts_is_said_and_not_hidden(project: Project) -> None:
         with pytest.raises(neat.Refusal, match=r"new\.parts\.loop.*from"):
             neat.main(["new", *args])
     assert sorted(repo.root.rglob("*")) == before
+
+
+def test_a_verb_passes_over_a_member_that_switched_it_off(
+    project: Project, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`two` has no pyright at all, so without this the verb is red whatever anybody does."""
+    with_two(project, '[members.one]\n[members.two]\noff = ["types"]\n')
+    asked: list[str] = []
+
+    def types(run: neat.Run, member: neat.Member, args: object) -> tuple[int, str]:
+        asked.append(member.name)
+        return (0, "") if member.name == "one" else (1, "")
+
+    monkeypatch.setitem(neat.GATE, "types", types)
+    assert neat.main(["types"]) == 0 and asked == ["one"]
+    assert capsys.readouterr().out == "off  two types: switched off in neat.toml\n"
+    assert neat.main(["types", "two"]) == 1 and asked == ["one", "two"]
+    assert capsys.readouterr().out == ""
+
+
+def test_a_verb_that_every_member_switched_off_is_no_failure(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    off = 'off = ["types"]\n'
+    with_two(project, f"[members.one]\n{off}[members.two]\n{off}")
+    assert neat.main(["types"]) == 0
+    assert capsys.readouterr().out.count("switched off in neat.toml") == 2

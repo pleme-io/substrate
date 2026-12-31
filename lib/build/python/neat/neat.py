@@ -1395,7 +1395,12 @@ def main(argv: list[str]) -> int:
     single = {**GATE, "fix": fix}.get(verb)
     if not single:
         raise Refusal(f"{verb}: no such verb; the verb `help` lists them")
-    return max(single(Run(repo), member, rest)[0] for member in members)
+    # With no member named, one that switched the verb off is passed over, as `check` does. Named, it
+    # is asked.
+    passed = [m for m in members if verb in m.off] if len(members) > 1 else []
+    for member in passed:
+        print(f"off  {member.name} {verb}: switched off in neat.toml")
+    return max((single(Run(repo), m, rest)[0] for m in members if m not in passed), default=0)
 
 
 if __name__ == "__main__":
