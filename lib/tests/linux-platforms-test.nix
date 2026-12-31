@@ -42,15 +42,16 @@ let
   releaseWorkflows = [
     ../../.github/workflows/rust-binary-release.yml
     ../../.github/workflows/rust-release.yml
+    ../../.github/workflows/steampipe-plugin-publish.yml
   ];
-  buildsIntelMac = line: lib.hasInfix "\"x86_64-apple-darwin\"" line || lib.hasInfix "rust_target: x86_64-apple-darwin" line;
+  buildsIntelMac = line: lib.hasInfix "\"x86_64-apple-darwin\"" line || lib.hasInfix "rust_target: x86_64-apple-darwin" line || (lib.hasInfix "darwin" line && lib.hasInfix "amd64" line && lib.hasInfix "suffix" line);
   behindTheInput = line: lib.hasInfix "inputs.intel-mac && " line || lib.hasInfix "inputs.intelMac && " line;
   intelLines = f: lib.filter buildsIntelMac (lib.splitString "\n" (builtins.readFile f));
 
   tests = [
     (testHelpers.mkTest "a-release-builds-the-intel-mac-only-when-asked"
       (lib.all (f: intelLines f != [ ] && lib.all behindTheInput (intelLines f)) releaseWorkflows)
-      "a release workflow keeps its x86_64-apple-darwin leg behind the intel-mac input")
+      "a release workflow keeps its Intel Mac leg behind the intel-mac input")
     (testHelpers.mkTest "every-platform-stays-declared"
       (systems.declared == [ "aarch64-darwin" "aarch64-linux" "x86_64-darwin" "x86_64-linux" ])
       "a platform is switched off by enable = false in lib/systems.nix, never removed")
