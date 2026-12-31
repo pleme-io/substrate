@@ -472,6 +472,9 @@ jobs:
       - name: checks.duckdb-wrapper (lib — duckdb wrapper builds and runs)
         run: nix build --no-link -L '.#checks.x86_64-linux.duckdb-wrapper'
 
+      - name: checks.duckdb-extensions (lib — signed extensions load from the store and read an s3 shelf)
+        run: nix build --no-link -L '.#checks.x86_64-linux.duckdb-extensions'
+
       - name: checks.json-schema-types (lib/types — schemars JSON Schema → option types)
         run: nix build --no-link -L '.#checks.x86_64-linux.json-schema-types'
 
