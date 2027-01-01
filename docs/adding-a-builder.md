@@ -65,6 +65,8 @@ A repository with `spec/check.b` and `spec/shiyou` gets `checks.<system>.spec` f
 
 A repository without `spec/` is left as it was. The proof is `checks.x86_64-linux.spec-check`.
 
+The same words add `checks.<system>.roadmap` to a repository with a road, `roadmap/NAME.b`. It asks `shinchoku road check` for the laws of a road, and that each road has its page `NAME.md` and a link in `roadmap/README.md`. What a proof says now is read from live sources, so the check does not judge it.
+
 ### Naming conventions
 
 | Pattern type | File name | Export name |
