@@ -203,9 +203,22 @@ let
         # `"."` when a root `[package]` exists and isn't already a member.
         hasRootPackage = toml ? package;
         wsMembers = (toml.workspace or { }).members or [ ];
+        # Cargo's member set is `members` MINUS `exclude` (exact paths, or a
+        # `dir/*` glob for a whole subtree). expandMember reads only `members`,
+        # so a crate parked beside the workspace (its own `[workspace]`, its
+        # own lock — caligo's nym-host is the first) still landed in
+        # workspace_members with a phantom `name-0.0.0` key the lock no longer
+        # holds. Filter what cargo filters.
+        wsExcluded = p:
+          let
+            exact = (toml.workspace or { }).exclude or [ ];
+            globs = map (lib.removeSuffix "/*") (filter (e: lib.hasSuffix "/*" e) exact);
+            dirs = filter (e: !lib.hasSuffix "/*" e) exact;
+          in
+          builtins.elem p dirs || lib.any (g: lib.hasPrefix "${g}/" p) globs;
         explicitMemberPaths =
           if wsMembers == [ ] then [ "." ]
-          else lib.concatMap (expandMember src) wsMembers;
+          else filter (p: !wsExcluded p) (lib.concatMap (expandMember src) wsMembers);
         # A root `[package]` is member "." (cargo convention). Only add it
         # when the explicit list didn't already claim the root (avoids a dup
         # if a member spells its path as "." or "").
