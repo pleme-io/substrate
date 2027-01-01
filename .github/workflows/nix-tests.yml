@@ -325,6 +325,9 @@ jobs:
       - name: checks.rust-workspace-tests-e2e (lib/build/rust — fixture tests run green)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-tests-e2e'
 
+      - name: checks.rust-workspace-tests-services (lib/build/rust — a test talks to the services it declares)
+        run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-tests-services'
+
       - name: checks.rust-workspace-tests-negative-control (lib/build/rust — the runner can fail)
         run: nix build --no-link -L '.#checks.x86_64-linux.rust-workspace-tests-negative-control'
 
