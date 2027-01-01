@@ -67,6 +67,16 @@ A repository without `spec/` is left as it was. The proof is `checks.x86_64-linu
 
 The same words add `checks.<system>.roadmap` to a repository with a road, `roadmap/NAME.b`. It asks `shinchoku road check` for the laws of a road, and that each road has its page `NAME.md` and a link in `roadmap/README.md`. What a proof says now is read from live sources, so the check does not judge it.
 
+Three more come the same way, each from what the repository holds:
+
+| It holds | Check | Asks |
+|---|---|---|
+| `philosophy/NAME.b` | `philosophy` | the laws of a belief, and that the spec and the road serve one |
+| `cases/NAME.b` | `cases` | that the judge of a case passes the right answer and refuses the wrong one |
+| `docs/pages.baseline` or `pages.baseline` | `pages` | that no page watches code that moved, and that no more is owed than the ledger allows on the day of the commit |
+
+The day is `self.lastModifiedDate`. A builder that gets a path instead of `self` has no day, and then only what depends on the day is not judged; the line of the check says so.
+
 ### Naming conventions
 
 | Pattern type | File name | Export name |

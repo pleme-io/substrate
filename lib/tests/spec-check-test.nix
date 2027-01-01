@@ -11,6 +11,8 @@ let
   fixture = ../build/blue/tests/spec-fixture;
   roadFixture = ../build/blue/tests/roadmap-fixture;
   whyFixture = ../build/blue/tests/philosophy-fixture;
+  casesFixture = ../build/blue/tests/cases-fixture;
+  pagesFixture = ../build/blue/tests/pages-fixture;
   outputs =
     args:
     (import ../util/flake-wrapper.nix { inherit nixpkgs; }).mkFlakeOutputs (
@@ -95,6 +97,37 @@ let
         specCheck.philosophyFindings (without "philosophy/README.md") == [
           "philosophy/README.md does not link weather.md"
         ];
+    "a repository with cases gains the check that they hold" =
+      names { src = casesFixture; } == [
+        "build"
+        "cases"
+      ];
+    "a set of cases without its page, or without its line in the index, is told so" =
+      specCheck.casesFindings casesFixture == [ ]
+      &&
+        specCheck.casesFindings (
+          builtins.path {
+            name = "cases-pageless";
+            path = casesFixture;
+            filter = path: _: !(lib.hasSuffix ".md" path);
+          }
+        ) == [
+          "cases/weather.b has no page; write it: shinchoku cases render cases/weather.b"
+          "cases/README.md does not link weather.md"
+        ];
+    "a repository with a ledger of its pages gains the check that they hold" =
+      names { src = pagesFixture; } == [
+        "build"
+        "pages"
+      ];
+    "a repository without the ledger is not asked for its pages" =
+      !(specCheck.paged casesFixture) && !(specCheck.paged ./.);
+    "the day a page is judged by is the day of the commit" =
+      specCheck.dayOf {
+        outPath = pagesFixture;
+        lastModifiedDate = "20270315093000";
+      } == "2027-03-15"
+      && specCheck.dayOf pagesFixture == "none";
     "nor is one spelled as text" = !(specCheck.applies "${pkgs.runCommand "unbuilt" { } "exit 1"}");
   };
   broken = builtins.attrNames (lib.filterAttrs (_: held: !held) facts);
@@ -154,6 +187,29 @@ let
       fileset = pkgs.lib.fileset.difference whyFixture (whyFixture + "/${file}");
     }}";
   unlinkedRed = pkgs.testers.testBuildFailure (philosophy (without "philosophy/README.md"));
+  cases = src: specCheck.mkCasesCheck ({ inherit pkgs src; } // specCheck.tools system);
+  deafRed = pkgs.testers.testBuildFailure (
+    cases (
+      pkgs.runCommand "cases-deaf" { } ''
+        cp -r ${casesFixture} $out
+        chmod -R u+w $out
+        substituteInPlace $out/cases/weather.b --replace-fail 'wrong: "no, the sky is blue"' 'wrong: "no rain today"'
+      ''
+    )
+  );
+  pages = given: specCheck.mkPagesCheck ({ inherit pkgs; } // specCheck.tools system // given);
+  rainMoved = pkgs.runCommand "pages-moved" { } ''
+    cp -r ${pagesFixture} $out
+    chmod -R u+w $out
+    echo 7 >> $out/src/rain.txt
+  '';
+  movedRed = pkgs.testers.testBuildFailure (pages {
+    src = rainMoved;
+  });
+  lateRed = pkgs.testers.testBuildFailure (pages {
+    src = pagesFixture;
+    today = "2028-03-01";
+  });
   red = pkgs.testers.testBuildFailure (
     specCheck.mkSpecCheck (
       {
@@ -179,5 +235,10 @@ pkgs.runCommand "spec-check-test" { } ''
   grep -q "weather:sky version 1: its text changed and its history does not say so" ${rewrittenRed}/testBuildFailure.log
   grep -q "roadmap/weather.b rain serves weather:moon, which no file here has" ${strayRed}/testBuildFailure.log
   grep -q "philosophy/README.md does not link weather.md" ${unlinkedRed}/testBuildFailure.log
+  grep -q "1 cases hold the laws" ${(outputs { src = casesFixture; }).checks.${system}.cases}
+  grep -q "weather:cows: its judge passes the answer that was wrong" ${deafRed}/testBuildFailure.log
+  grep -q "2 pages, 0 owed on 0" ${(outputs { src = pagesFixture; }).checks.${system}.pages}
+  grep -q "docs/RAIN.md what it watches changed after 2027-01-01: src/rain.txt" ${movedRed}/testBuildFailure.log
+  grep -q "1 are owed and 0 are allowed on 2028-03-01" ${lateRed}/testBuildFailure.log
   touch $out
 ''

@@ -55,6 +55,7 @@ rec {
 
   roads = recordsIn "roadmap";
   philosophies = recordsIn "philosophy";
+  caseSets = recordsIn "cases";
 
   roadmapFindings = findingsIn {
     folder = "roadmap";
@@ -63,6 +64,10 @@ rec {
   philosophyFindings = findingsIn {
     folder = "philosophy";
     level = "why";
+  };
+  casesFindings = findingsIn {
+    folder = "cases";
+    level = "cases";
   };
 
   applies = src: at src "/spec/check.b" && at src "/spec/shiyou/shiyou.b";
@@ -120,6 +125,34 @@ rec {
     level = "why";
     findings = philosophyFindings;
   };
+  mkCasesCheck = mkRecordsCheck {
+    folder = "cases";
+    level = "cases";
+    findings = casesFindings;
+  };
+
+  paged = src: at src "/docs/pages.baseline" || at src "/pages.baseline";
+
+  dayOf =
+    src:
+    let
+      stamp = if builtins.isAttrs src then src.lastModifiedDate or "" else "";
+      part = from: size: builtins.substring from size stamp;
+    in
+    if stamp == "" then "none" else "${part 0 4}-${part 4 2}-${part 6 2}";
+
+  mkPagesCheck =
+    {
+      pkgs,
+      src,
+      blue,
+      road,
+      today ? dayOf src,
+      ...
+    }:
+    pkgs.runCommand "pages-hold" { BLUE_PATH = road; } ''
+      ${blue}/bin/blue run ${road}/shinchoku/shinchoku.b -- pages check --dir ${src} --today ${today} | tee $out
+    '';
 
   mkSpecCheck =
     {
@@ -155,7 +188,9 @@ rec {
     in
     (if applies src then { spec = mkSpecCheck given; } else { })
     // (if roads src == [ ] then { } else { roadmap = mkRoadmapCheck given; })
-    // (if philosophies src == [ ] then { } else { philosophy = mkPhilosophyCheck given; });
+    // (if philosophies src == [ ] then { } else { philosophy = mkPhilosophyCheck given; })
+    // (if caseSets src == [ ] then { } else { cases = mkCasesCheck given; })
+    // (if paged src then { pages = mkPagesCheck given; } else { });
 
   withSpec =
     {
