@@ -563,6 +563,7 @@ EOF2
           rust-workspace-tests = rustWorkspaceTests.asCheck pkgs;
           test-runtime-libs = testRuntimeLibsCheck;
           rust-workspace-tests-e2e = rustWorkspaceTests.e2e;
+          rust-workspace-tests-services = rustWorkspaceTests.withServices;
           rust-workspace-tests-negative-control = rustWorkspaceTests.negativeControl;
           rust-test-seed-link = rustTestSeed.link;
           rust-test-seed-copy-refused = rustTestSeed.copyRefused;

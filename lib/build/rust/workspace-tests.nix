@@ -65,7 +65,32 @@
 { lib }:
 
 let
-  knownConfigFields = [ "runs" "nativeBuildInputs" "buildInputs" "env" ];
+  knownConfigFields = [ "runs" "nativeBuildInputs" "buildInputs" "env" "services" ];
+
+  knownServices = {
+    postgres = {
+      tools = pkgs: [ pkgs.postgresql ];
+      url = "postgres://postgres@127.0.0.1:54329/postgres";
+      start = ''
+        initdb -D "$TMPDIR/postgres" -U postgres --auth=trust --no-sync > /dev/null
+        pg_ctl -D "$TMPDIR/postgres" -l "$TMPDIR/postgres.log" -o "-k $TMPDIR -h 127.0.0.1 -p 54329 -c fsync=off" -w start > /dev/null || { cat "$TMPDIR/postgres.log"; exit 1; }
+      '';
+      stop = ''pg_ctl -D "$TMPDIR/postgres" -m immediate stop > /dev/null'';
+    };
+    nats = {
+      tools = pkgs: [ pkgs.nats-server ];
+      url = "nats://127.0.0.1:42229";
+      start = ''
+        nats-server -js -sd "$TMPDIR/nats" -a 127.0.0.1 -p 42229 -P "$TMPDIR/nats.pid" > "$TMPDIR/nats.log" 2>&1 &
+        for i in $(seq 1 100); do
+          if (exec 3<> /dev/tcp/127.0.0.1/42229) 2> /dev/null; then break; fi
+          if [ "$i" = 100 ]; then cat "$TMPDIR/nats.log"; exit 1; fi
+          sleep 0.1
+        done
+      '';
+      stop = ''kill "$(cat "$TMPDIR/nats.pid")"'';
+    };
+  };
   knownRunFields = [ "args" "harnessArgs" ];
 
   # The runner OWNS hermeticity: it always passes `--frozen` (= `--locked`
@@ -121,7 +146,7 @@ let
       else merged;
 in
 rec {
-  inherit knownConfigFields knownRunFields ownedFlags refusedFlags defaultRun;
+  inherit knownConfigFields knownRunFields knownServices ownedFlags refusedFlags defaultRun;
 
   # Validate + fill a consumer's `tests.cargo = { … }` declaration.
   #
@@ -136,10 +161,14 @@ rec {
   #   buildInputs         the runner's pkgs. Names, not derivations, so the
   #                       declaration stays pure data.
   #   env               — string → string, exported to every run.
+  #   services          — service → names of the variables that receive its
+  #                       address (`postgres = [ "TEST_DATABASE_URL" ]`). It
+  #                       runs inside the sandbox for the length of the runs.
   normalize = who: cfg:
     let
       unknown = if builtins.isAttrs cfg then unknownOf knownConfigFields cfg else [ ];
-      merged = { runs = [ defaultRun ]; nativeBuildInputs = [ ]; buildInputs = [ ]; env = { }; } // cfg;
+      merged = { runs = [ defaultRun ]; nativeBuildInputs = [ ]; buildInputs = [ ]; env = { }; services = { }; } // cfg;
+      strangers = lib.subtractLists (builtins.attrNames knownServices) (builtins.attrNames merged.services);
     in
       if !(builtins.isAttrs cfg)
       then throw "substrate/rust: ${who} — `tests.cargo` must be an attrset, got ${builtins.typeOf cfg}."
@@ -162,6 +191,12 @@ rec {
       then throw "substrate/rust: ${who} — `tests.cargo.buildInputs` must be a list of nixpkgs attribute names."
       else if !(builtins.isAttrs merged.env && builtins.all builtins.isString (builtins.attrValues merged.env))
       then throw "substrate/rust: ${who} — `tests.cargo.env` must be an attrset of strings."
+      else if !(builtins.isAttrs merged.services)
+      then throw "substrate/rust: ${who} — `tests.cargo.services` must be an attrset of a service to the variables that receive its address."
+      else if strangers != [ ]
+      then throw "substrate/rust: ${who} — `tests.cargo.services` names ${builtins.concatStringsSep ", " strangers}; known: ${builtins.concatStringsSep ", " (builtins.attrNames knownServices)}."
+      else if !(builtins.all (v: isStringList v && v != [ ]) (builtins.attrValues merged.services))
+      then throw "substrate/rust: ${who} — each of `tests.cargo.services` names at least one variable that receives the address; a service that no test is told of is never used."
       # Forced here, not left lazy: a bad run must throw at the declaration,
       # not later inside a derivation attribute nobody happened to read.
       else let runs = lib.imap0 (normalizeRun who) merged.runs;
@@ -184,6 +219,8 @@ rec {
     [ "test" "--frozen" ] ++ run.args
     ++ lib.optionals (run.harnessArgs != [ ]) ([ "--" ] ++ run.harnessArgs);
 
+  addressesOf = services: lib.concatMapAttrs (s: lib.flip lib.genAttrs (_: knownServices.${s}.url)) services;
+
   # What the derivation records it ran. Written by Nix (`builtins.toJSON`),
   # never assembled by the builder, so the receipt cannot disagree with the
   # argv that actually executed.
@@ -192,7 +229,7 @@ rec {
     runner = "cargo-test-vendored";
     invocations = map (run: [ "cargo" ] ++ argvFor run) cfg.runs;
     env = cfg.env;
-  };
+  } // lib.optionalAttrs (cfg.services != { }) { services = builtins.attrNames cfg.services; };
 
   # The native build TOOLS gen's typed quirks name across a spec's crates
   # (protoc, cmake, …) — a build.rs that shells out to one needs it under
@@ -230,7 +267,8 @@ rec {
   }:
     let
       declared = normalize name config;
-      cfg = declared // { env = blueEnv // declared.env; };
+      cfg = declared // { env = blueEnv // addressesOf declared.services // declared.env; };
+      services = map (s: knownServices.${s}) (builtins.attrNames cfg.services);
       byName = byNameIn pkgs name;
       receipt = builtins.toJSON (receiptFor { inherit name cfg; });
     in
@@ -262,6 +300,7 @@ rec {
           pkgs.rustc
         ]
         ++ map byName cfg.nativeBuildInputs
+        ++ lib.concatMap (s: s.tools pkgs) services
         ++ extraNativeBuildInputs;
 
         # Mirrors buildRustCrate: Rust's std links libiconv on darwin.
@@ -282,7 +321,7 @@ rec {
           export HOME="$TMPDIR/home"
           mkdir -p "$HOME"
           export CARGO_BUILD_JOBS="''${CARGO_BUILD_JOBS:-$NIX_BUILD_CORES}"
-          ${lib.concatMapStringsSep "\n" (run: "cargo ${lib.escapeShellArgs (argvFor run)}") cfg.runs}
+          ${lib.concatMapStrings (s: s.start + "\n") services}${lib.concatMapStringsSep "\n" (run: "cargo ${lib.escapeShellArgs (argvFor run)}") cfg.runs}${lib.concatMapStrings (s: "\n" + s.stop) services}
           runHook postBuild
         '';
 

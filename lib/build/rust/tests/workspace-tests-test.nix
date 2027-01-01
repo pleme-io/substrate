@@ -142,6 +142,19 @@ let
     config.env = { BLUE_EMBED_SOURCES = "/own"; };
   };
 
+  withServices = builder.mkWorkspaceTests {
+    src = fixture;
+    name = "wt-fixture-services";
+    config = {
+      runs = [ { args = [ "-p" "wt-core" "--test" "services" ]; } ];
+      services = {
+        postgres = [ "WT_POSTGRES_URL" ];
+        nats = [ "WT_NATS_URL" "WT_NATS_URL_TOO" ];
+      };
+      env.WT_SERVICES_REQUIRED = "1";
+    };
+  };
+
   declaringSystemLibs = {
     runs = ciRuns;
     nativeBuildInputs = [ "pkg-config" ];
@@ -202,6 +215,23 @@ let
     (testHelpers.mkTest "no-pipe-in-build-phase"
       (!(lib.hasInfix "|" e2e.buildPhase))
       "a pipe in the phase would report the last stage's status, not cargo's")
+
+    (testHelpers.mkTest "a-declared-service-runs-around-the-tests-and-they-know-its-address"
+      (withServices.drvAttrs.WT_POSTGRES_URL == "postgres://postgres@127.0.0.1:54329/postgres"
+        && withServices.drvAttrs.WT_NATS_URL == "nats://127.0.0.1:42229"
+        && withServices.drvAttrs.WT_NATS_URL_TOO == withServices.drvAttrs.WT_NATS_URL
+        && (builtins.fromJSON withServices.receipt).services == [ "nats" "postgres" ]
+        && builtins.match ".*nats-server -js.*initdb.*cargo test.*kill .*pg_ctl[^\n]*stop.*" (lib.replaceStrings [ "\n" ] [ " " ] withServices.buildPhase) != null)
+      "a service is started before the first run and stopped after the last, and every named variable holds its address")
+
+    (testHelpers.mkTest "no-service-leaves-the-derivation-as-it-was"
+      (!(e2e.drvAttrs ? WT_POSTGRES_URL) && !(lib.hasInfix "nats" e2e.buildPhase) && !((builtins.fromJSON e2e.receipt) ? services)
+        && lib.hasInfix "--doc\nrunHook postBuild" e2e.buildPhase)
+      "a workspace that declares no service must keep its store path, or the whole fleet builds its tests again")
+
+    (testHelpers.mkTest "an-unknown-service-or-one-nobody-is-told-of-is-refused"
+      (throwsDeep (wt.normalize "demo" { services.mysql = [ "URL" ]; }) && throwsDeep (wt.normalize "demo" { services.postgres = [ ]; }))
+      "tests without their service skip themselves and pass, so a service that reaches no variable must not evaluate")
 
     (testHelpers.mkTest "runner-injects-no-profile"
       (!(lib.hasInfix "--release" e2e.buildPhase)
@@ -326,7 +356,7 @@ let
   result = testHelpers.runTests tests;
 in {
   inherit (result) total passCount failCount allPassed failures summary;
-  inherit tests result e2e negativeControl;
+  inherit tests result e2e negativeControl withServices;
 
   # Derivation form for `nix flake check`. Builds iff every test passes;
   # on failure the message names each failing test.
