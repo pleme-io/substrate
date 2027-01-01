@@ -87,6 +87,14 @@ let
       ];
     "a philosophy with its page and its line in the index is whole" =
       specCheck.philosophyFindings whyFixture == [ ];
+    "a philosophy without its page, or without its line in the index, is told so" =
+      specCheck.philosophyFindings (without "philosophy/weather.md") == [
+        "philosophy/weather.b has no page; write it: shinchoku why render philosophy/weather.b"
+      ]
+      &&
+        specCheck.philosophyFindings (without "philosophy/README.md") == [
+          "philosophy/README.md does not link weather.md"
+        ];
     "nor is one spelled as text" = !(specCheck.applies "${pkgs.runCommand "unbuilt" { } "exit 1"}");
   };
   broken = builtins.attrNames (lib.filterAttrs (_: held: !held) facts);
@@ -139,9 +147,13 @@ let
   strayRed = pkgs.testers.testBuildFailure (
     philosophy (changedIn "why-stray" "roadmap/weather.b" "weather:sky" "weather:moon")
   );
-  unlinkedRed = pkgs.testers.testBuildFailure (
-    philosophy (changedIn "why-unlinked" "philosophy/README.md" "(weather.md)" "(rain.md)")
-  );
+  without =
+    file:
+    "${pkgs.lib.fileset.toSource {
+      root = whyFixture;
+      fileset = pkgs.lib.fileset.difference whyFixture (whyFixture + "/${file}");
+    }}";
+  unlinkedRed = pkgs.testers.testBuildFailure (philosophy (without "philosophy/README.md"));
   red = pkgs.testers.testBuildFailure (
     specCheck.mkSpecCheck (
       {
