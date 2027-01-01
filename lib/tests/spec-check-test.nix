@@ -1,14 +1,30 @@
-{ pkgs, nixpkgs, system, rustTool }:
+{
+  pkgs,
+  nixpkgs,
+  system,
+  rustTool,
+}:
 
 let
   inherit (pkgs) lib;
   specCheck = import ../build/blue/spec-check.nix { };
   fixture = ../build/blue/tests/spec-fixture;
   roadFixture = ../build/blue/tests/roadmap-fixture;
-  outputs = args: (import ../util/flake-wrapper.nix { inherit nixpkgs; }).mkFlakeOutputs ({
-    systems = [ system ];
-    mkPerSystem = _: { packages = { }; devShells = { }; apps = { }; checks.build = "built"; };
-  } // args);
+  whyFixture = ../build/blue/tests/philosophy-fixture;
+  outputs =
+    args:
+    (import ../util/flake-wrapper.nix { inherit nixpkgs; }).mkFlakeOutputs (
+      {
+        systems = [ system ];
+        mkPerSystem = _: {
+          packages = { };
+          devShells = { };
+          apps = { };
+          checks.build = "built";
+        };
+      }
+      // args
+    );
   names = args: builtins.attrNames (outputs args).checks.${system};
 
   rustSpec = args: (rustTool ({ src = fixture; } // args)).checks.${system}.spec.drvPath;
@@ -16,20 +32,61 @@ let
   facts = {
     "a build that leaves prose out still checks the spec against all of it" =
       rustSpec { prose = "excluded"; } == rustSpec { };
-    "a repository with a spec gains the check beside its own" = names { src = fixture; } == [ "build" "spec" ];
+    "a repository with a spec gains the check beside its own" =
+      names { src = fixture; } == [
+        "build"
+        "spec"
+      ];
     "a repository without one gains nothing" = names { src = ./.; } == [ "build" ];
     "a builder that knows no source gains nothing" = names { } == [ "build" ];
     "outputs made without the wrapper gain it the same way" =
-      builtins.attrNames (specCheck.withSpec { inherit pkgs system; src = fixture; } { checks.lint = 1; }).checks == [ "lint" "spec" ];
+      builtins.attrNames
+        (specCheck.withSpec {
+          inherit pkgs system;
+          src = fixture;
+        } { checks.lint = 1; }).checks == [
+        "lint"
+        "spec"
+      ];
     "and gain no check without a spec" =
-      specCheck.withSpec { inherit pkgs system; src = ./.; } { apps = 1; } == { apps = 1; checks = { }; };
+      specCheck.withSpec {
+        inherit pkgs system;
+        src = ./.;
+      } { apps = 1; } == {
+        apps = 1;
+        checks = { };
+      };
     "a flake that passes itself as the source does not loop" =
-      let self = specCheck.withSpec { inherit pkgs system; src = self; } { apps = 1; } // { outPath = fixture; };
-      in builtins.attrNames self.checks == [ "spec" ];
-    "a source that has to be built first is never read" = !(specCheck.applies (pkgs.runCommand "unbuilt" { } "exit 1"));
-    "a repository with a road gains the check that its roadmap holds" = names { src = roadFixture; } == [ "build" "roadmap" ];
-    "a folder of plans without a road gains nothing" = specCheck.roads ../build == [ ] && specCheck.roads ./. == [ ];
-    "a road with its page and its line in the index is whole" = specCheck.roadmapFindings roadFixture == [ ];
+      let
+        self =
+          specCheck.withSpec {
+            inherit pkgs system;
+            src = self;
+          } { apps = 1; }
+          // {
+            outPath = fixture;
+          };
+      in
+      builtins.attrNames self.checks == [ "spec" ];
+    "a source that has to be built first is never read" =
+      !(specCheck.applies (pkgs.runCommand "unbuilt" { } "exit 1"));
+    "a repository with a road gains the check that its roadmap holds" =
+      names { src = roadFixture; } == [
+        "build"
+        "roadmap"
+      ];
+    "a folder of plans without a road gains nothing" =
+      specCheck.roads ../build == [ ] && specCheck.roads ./. == [ ];
+    "a road with its page and its line in the index is whole" =
+      specCheck.roadmapFindings roadFixture == [ ];
+    "a repository with a philosophy gains the check that it holds, beside the one of its road" =
+      names { src = whyFixture; } == [
+        "build"
+        "philosophy"
+        "roadmap"
+      ];
+    "a philosophy with its page and its line in the index is whole" =
+      specCheck.philosophyFindings whyFixture == [ ];
     "nor is one spelled as text" = !(specCheck.applies "${pkgs.runCommand "unbuilt" { } "exit 1"}");
   };
   broken = builtins.attrNames (lib.filterAttrs (_: held: !held) facts);
@@ -44,7 +101,15 @@ let
     chmod -R u+w $out
     cp ${pkgs.writeText "page.b" "test \"the page is the spec\"\n  assert 1 == 2\nend\n"} $out/spec/page.b
   '';
-  staleRed = pkgs.testers.testBuildFailure (specCheck.mkSpecCheck ({ inherit pkgs; src = stale; } // specCheck.tools system));
+  staleRed = pkgs.testers.testBuildFailure (
+    specCheck.mkSpecCheck (
+      {
+        inherit pkgs;
+        src = stale;
+      }
+      // specCheck.tools system
+    )
+  );
   roadmap = src: specCheck.mkRoadmapCheck ({ inherit pkgs src; } // specCheck.tools system);
   typed = pkgs.runCommand "road-typed" { } ''
     cp -r ${roadFixture} $out
@@ -58,7 +123,34 @@ let
     filter = path: _: !(lib.hasSuffix ".md" path);
   };
   pagelessRed = pkgs.testers.testBuildFailure (roadmap pageless);
-  red = pkgs.testers.testBuildFailure (specCheck.mkSpecCheck ({ inherit pkgs; src = parted; } // specCheck.tools system));
+  philosophy = src: specCheck.mkPhilosophyCheck ({ inherit pkgs src; } // specCheck.tools system);
+  changedIn =
+    name: file: from: to:
+    pkgs.runCommand name { } ''
+      cp -r ${whyFixture} $out
+      chmod -R u+w $out
+      substituteInPlace $out/${file} --replace-fail '${from}' '${to}'
+    '';
+  rewrittenRed = pkgs.testers.testBuildFailure (
+    philosophy (
+      changedIn "why-rewritten" "philosophy/weather.b" "the sky tells the rain" "the cows tell the rain"
+    )
+  );
+  strayRed = pkgs.testers.testBuildFailure (
+    philosophy (changedIn "why-stray" "roadmap/weather.b" "weather:sky" "weather:moon")
+  );
+  unlinkedRed = pkgs.testers.testBuildFailure (
+    philosophy (changedIn "why-unlinked" "philosophy/README.md" "(weather.md)" "(rain.md)")
+  );
+  red = pkgs.testers.testBuildFailure (
+    specCheck.mkSpecCheck (
+      {
+        inherit pkgs;
+        src = parted;
+      }
+      // specCheck.tools system
+    )
+  );
 in
 assert lib.assertMsg (broken == [ ]) "spec-check: ${lib.concatStringsSep "; " broken}";
 pkgs.runCommand "spec-check-test" { } ''
@@ -69,5 +161,11 @@ pkgs.runCommand "spec-check-test" { } ''
   grep -q "a state is only read from the proof" ${typedRed}/testBuildFailure.log
   grep -q "roadmap/weather.b has no page" ${pagelessRed}/testBuildFailure.log
   grep -q "roadmap/README.md does not link weather.md" ${pagelessRed}/testBuildFailure.log
+  grep -q "1 beliefs and 1 words hold the laws" ${
+    (outputs { src = whyFixture; }).checks.${system}.philosophy
+  }
+  grep -q "weather:sky version 1: its text changed and its history does not say so" ${rewrittenRed}/testBuildFailure.log
+  grep -q "roadmap/weather.b rain serves weather:moon, which no file here has" ${strayRed}/testBuildFailure.log
+  grep -q "philosophy/README.md does not link weather.md" ${unlinkedRed}/testBuildFailure.log
   touch $out
 ''
