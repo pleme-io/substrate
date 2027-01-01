@@ -38,8 +38,18 @@ let
       scan_target="$decompressed"
     fi
   '';
+  # What cosign calls each format. `spdx` is the tag-value text: a JSON list sent
+  # under that name is signed as one long string, and cosign 3 refuses it with
+  # "invalid attestation: decoding json" (pangea-operator 0.8.36, 2027-01-01).
+  sbomTypes = {
+    spdx-json = "spdxjson";
+    spdx-tag-value = "spdx";
+    cyclonedx-json = "cyclonedx";
+  };
 in
 {
+  inherit sbomTypes;
+
   # Generate an SBOM from a built OCI image tarball.
   #
   # Args:
@@ -80,7 +90,7 @@ in
     syft "docker-archive:$scan_target" --output "${format}=$SBOM" --quiet
     cosign attest --yes \
       --predicate "$SBOM" \
-      --type "${if format == "cyclonedx-json" then "cyclonedx" else "spdx"}" \
+      --type "${sbomTypes.${format}}" \
       "${imageRef}"
   '';
 }

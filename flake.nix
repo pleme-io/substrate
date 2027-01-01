@@ -487,6 +487,7 @@ EOF2
           # `lockfile-never-forces-mkTests`; making the opt-out accept a
           # bare `enable = false` fails the two reason-required negatives.
           rust-scannable = import ./lib/build/rust/tests/scannable-check.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
+          sbom-type = import ./lib/security/tests/sbom-type-check.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
           rust-test-check =
             (import ./lib/build/rust/tests/test-check-test.nix { inherit (nixpkgs) lib; }).asCheck pkgs;
 
