@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-09-29
+---
+
 ## ★★ `mkFleet` now ships the INVOKER, not just the check
 
 Third face of the defect that [`flake-check-builds-only-checks.md`](./flake-check-builds-only-checks.md)

@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-22
+---
+
 # substrate · auto-release recipe catalog
 
 > Canonical index of every release recipe substrate ships, for

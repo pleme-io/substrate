@@ -674,7 +674,7 @@ GitHub Actions notice describing the manual step rather than failing.
 - [docs/security.md](docs/security.md) -- IAM, encryption, lifecycle, secrets, tagging
 - [docs/testing.md](docs/testing.md) -- three-layer test pyramid, gated workspaces
 - [docs/adding-a-builder.md](docs/adding-a-builder.md) -- step-by-step builder creation
-- [docs/adding-an-architecture.md](docs/adding-an-architecture.md) -- Pangea architecture lifecycle
+- [docs/adding-an-architecture.md](docs/adding-an-architecture.md) -- history; the skill `pangea-infrastructure` replaces it
 - [docs/migration.md](docs/migration.md) -- old-to-new path mapping
 - [docs/cia/theory.md](docs/cia/theory.md) -- CIA axioms, four domains, eight infrastructure slices
 

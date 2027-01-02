@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-12-09
+---
+
 # The Go module engine (`substrate.lib.goModule.project`)
 
 ```mermaid

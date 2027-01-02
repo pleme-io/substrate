@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-23
+---
+
 # caixa — the full schema (absorbing best of every package manager)
 
 > **Thesis.** caixa unifies Cargo + Bundler + npm + uv + Helm

@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-22
+---
+
 # Actions as a tatara-lisp + caixa primitive
 
 > Mining the rest of the value: every pleme-io GH action today is

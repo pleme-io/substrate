@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-22
+---
+
 # The substrate ↔ actions interlock
 
 > **Thesis.** The hand-authored boundary between

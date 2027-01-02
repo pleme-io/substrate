@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: lib/build/go/toolchain.nix, lib/build/go/go-toolchain-pin.json, lib/build/go/overlay.nix
+checked: 2027-01-02
+seal: 4b56ef79e6c4
+---
+
 # The fleet Go toolchain — substrate's answer to fenix
 
 **Status:** shipped 2026-07-30. Proven on `x86_64-linux` (rio), eval-verified on
@@ -109,7 +116,7 @@ compiler. `flake.nix` passes it into `./lib`, which passes it to
 `hardened-image.nix` and `static-spa-image.nix`.
 
 ```nix
-# Measured: this compiles compat-sh with go 1.26.5 even when `pkgs` is a
+# Measured 2026-07-30: this compiles compat-sh with the pinned go even when `pkgs` is a
 # nixos-24.05 package set whose own pkgs.go is 1.22.8.
 substrate.lib.${system}.mkHardenedGoBinary pkgs { name = "svc"; src = ./.; vendorHash = null; }
 ```
@@ -204,10 +211,13 @@ appears in the diff. Suppressing the *scanner* instead is never an option.
 |---|---|---|
 | `mkHardenedGoBinary` / `mkHardenedGoImage` | — | **yes** |
 | `mkStaticSpaImage` (via its compat-sh) | — | **yes** |
-| `mkGoTool` | yes (`goVersionAssert`) | not yet |
-| `private-module.nix` | yes | not yet |
+| `mkGoTool` | yes (`goVersionAssert`) | **yes** |
+| `private-module.nix` | yes | **yes** |
+| `mkGoDockerImage`, `grpc-service.nix`, `service-flake.nix`, `library-check.nix`, `monorepo-binary.nix`, `terraform-provider.nix` | — | **yes** |
 | `package-builder.nix` | yes (`goLangAssert`) | not yet |
-| `mkGoDockerImage` | — | not yet |
+
+The floor of the others is `assertGoFloor` of `overlay.nix`. It reads the version from
+the derivation that compiled, so a caller that names another `buildGoModule` is caught too.
 
 Note the asymmetry that existed before this change: **every** version assert in
 `lib/build/go/` was a *ceiling* — go.mod must not be ahead of the toolchain.
@@ -230,7 +240,10 @@ database (`vuln.go.dev/index/modules.json`, then each ID's OSV affected ranges):
 | **1.26.3** | **5** | substrate's own nixpkgs anchor (`6b31628`) |
 | 1.26.4 | 2 | |
 | **1.25.12** | **0** | last clean point on the 1.25 line |
-| **1.26.5** | **0** | **the pin** |
+| **1.26.5** | **0** | the pin on that day |
+
+The pin and the floor of today, each with the advisory that moved it, are in
+`lib/build/go/go-toolchain-pin.json`. This table stays as the first measurement.
 
 Two conclusions, both load-bearing:
 
@@ -287,7 +300,7 @@ drops the line breaks the build loudly rather than quietly pinning nothing.
   libc); for the static-PIE musl lane the C-toolchain/libc mixing was neither
   evaluated nor built. The musl lane was already documented as not proven on a
   Linux builder; that is unchanged.
-- **Five Go builders are unfloored** (§4 table). Each carries only the ceiling.
+- **`package-builder.nix` is unfloored** (§4 table). It carries only the ceiling.
 - **`govulncheck` is not, and cannot be, the stdlib gate.** It is
   reachability-aware by design. Measured on rio against a program with compat-sh's
   own import set: `govulncheck ./...` printed *"No vulnerabilities found"* while
@@ -301,23 +314,10 @@ drops the line breaks the build loudly rather than quietly pinning nothing.
   "could not analyse" and "clean" are indistinguishable in its exit status —
   **treat a green `img.checks.vuln` as evidence of nothing** unless it ran with
   network *and* strict.
-- **The image conformance check's known-vacuous predicates were NOT touched.**
-  `minimal-image-check.nix` greps `tar tzf` of the OUTER docker-archive, whose only
-  members are `<sha>/layer.tar` + `manifest.json` + `<config>.json`, so its
-  forbidden-component grep and store-path ceiling examine an empty set and cannot
-  fail. That is a real defect, and it is *adjacent* to this change rather than part
-  of it: fixing it naively turns `mkStaticSpaImage` red on its first run, because
-  `/bin/sh` is in the default forbidden list while that builder ships one **on
-  purpose** (`compatShell ? true`). The forbidden set has to become a function of
-  the declared shape (assert `/bin/sh` *resolves to* the compat-sh store path) in
-  the same change, or the gate just gets switched off. Left for its own change.
-  **Do not cite a green Go conformance check as evidence about the toolchain.**
-- **`checks.x86_64-linux.go-minimal-image-serves` is red, and was red before this
-  change** (verified against `origin/main`): `CGO_ENABLED: in \`env\`: 1; in
-  derivation arguments: "0"` — the fixture sets it as a top-level attr while
-  substrate's own nixpkgs wants it in `env`. The portable fix is the `preBuild`
-  export that `hardened-image.nix` already documents at length. Not touched here;
-  that file is another workstream's active surface.
+- **Two gaps of 2026-07-30 are closed.** `minimal-image-check.nix` now unpacks the
+  archive, reads every layer and fails when it read none; before, it searched an
+  empty list and could not fail. `checks.x86_64-linux.go-minimal-image-serves`
+  evaluates again since 2026-08-01: `CGO_ENABLED` goes into `env`.
 
 ---
 

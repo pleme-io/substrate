@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # caixa — ecosystem coverage survey (15 ecosystems)
 
 > Reference data for the M3.2+ ecosystem renderers in pleme-doc-gen.

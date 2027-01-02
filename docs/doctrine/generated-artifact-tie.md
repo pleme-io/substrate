@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-09-29
+---
+
 ## ★★ A GENERATED ARTIFACT IS TIED TO ITS SOURCE, or it ships a lie
 
 Fourth face of the same defect, and the one that reaches outside this repo:

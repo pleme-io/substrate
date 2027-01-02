@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-07-17
+---
+
 # doca — typed OCI manager (destination + roadmap)
 
 > Working crate name today: `oci-push`. Proposed Tier-2 name: **`doca`**

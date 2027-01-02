@@ -1,0 +1,15 @@
+# pays: 2 a week, from 0 on 2027-01-01
+# receipt: first-measure: the pages of substrate, 2027-01-01
+# leaves: templates/ because its pages describe the repository that the template makes
+# leaves: lib/build/blue/tests/ because its pages are fixtures of the checks
+# leaves: lib/build/tests/fixtures/ because its pages are fixtures of the builders
+# leaves: lib/build/rust/tests/fixtures/ because its pages are fixtures of the builders
+# leaves: lib/tests/fixtures/ because its pages are fixtures of the builders
+# except: docs/BLUE-COMPONENTS.md `lib/github-runner-labels.nix` because it is a file of the nix repository
+# except: docs/adding-an-architecture.md `lib/architectures/` because it is a directory of pangea-architectures
+# except: docs/doctrine/flake-check-builds-only-checks.md `docs/CARGO-LOCK-DELTA-CONTRACT.md` because it is a page of gen
+# except: docs/go/go-toolchain.md `lib/mk-toolchain.nix` because it is a file of fenix
+# except: docs/go/go-software-delivery-standard.md `docs/config.md` because each project renders its own
+# except: lib/kata/README.md `lib/fleet-domains.nix` because it is a file of the nix repository
+# except: lib/kata/README.md `lib/ssh-aliases.nix` because it is a file of the nix repository
+# except: lib/kata/README.md `lib/vpn.nix` because it is a file of the nix repository

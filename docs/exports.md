@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: lib/default.nix
+checked: 2027-01-02
+seal: ccfdc6182f8a
+---
+
 ## Key Exports from `lib/default.nix`
 
 ### Build

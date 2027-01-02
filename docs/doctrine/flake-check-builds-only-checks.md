@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-09-29
+---
+
 ## ★★ `nix flake check` BUILDS ONLY `checks.<system>.*` — a builder that emits none hands out a green lie
 
 **The single most load-bearing fact about this repo's verification

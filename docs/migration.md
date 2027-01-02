@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # Migration Guide
 
 Moving from the old flat `lib/` layout to the new categorized module structure.

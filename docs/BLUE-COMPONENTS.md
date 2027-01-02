@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-12-02
+---
+
 # Blue components: one engine, one archetype per kind, one flow per kind
 
 Operator goal, 2026-12-02. Recon and design, measured 2026-12-02 against

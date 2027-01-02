@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-03-20
+---
+
 # Testing
 
 RSpec at ALL abstraction levels. Every typed resource function, every

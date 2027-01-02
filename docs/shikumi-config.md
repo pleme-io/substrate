@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-11-11
+---
+
 # Shikumi config: the Nix side is generated
 
 The rule lives in [CLAUDE.md](../CLAUDE.md), "Shikumi Pattern". This page holds the how.

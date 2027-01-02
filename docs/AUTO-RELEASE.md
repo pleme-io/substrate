@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-22
+---
+
 # pleme-io · Auto-Release pattern
 
 > **One line of yaml per repo.** Every push to `main` auto-bumps

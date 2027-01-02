@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-03-20
+---
+
 # Security
 
 Mandatory security patterns for all infrastructure built with substrate.

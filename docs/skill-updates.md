@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # Skill Updates Needed
 
 The following Claude Code skills in blackmatter-claude and blackmatter-pleme

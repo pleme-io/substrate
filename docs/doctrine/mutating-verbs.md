@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: lib/infra/mutating-verbs.nix
+checked: 2026-09-29
+seal: a23c5ebf6959
+---
+
 ## ★★ `mutatingVerbs` — typed retirement of hand-run mutating verbs
 
 **One surface, in `lib/infra/mutating-verbs.nix`, honoured by every Pangea

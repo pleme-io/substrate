@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-07-07
+---
+
 # MINIMAL-PRODUCTION-IMAGE — the strict-stack default for every OCI image
 
 > **Sibling doc:** this covers the **static, scratch-base** case (a

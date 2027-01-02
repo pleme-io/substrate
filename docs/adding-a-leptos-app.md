@@ -1,4 +1,13 @@
+---
+kind: howto
+watches: lib/build/rust/leptos-build-flake.nix, lib/build/rust/leptos-build.nix, lib/devenv/leptos.nix
+checked: 2027-01-02
+seal: 163d9b278c4f
+---
+
 # Adding a Leptos Web Application
+
+> For an app that is Leptos today. A new face is a blue program.
 
 > **Note:** This is one of 6 scaffold types available in substrate. See
 > [scaffolds.md](scaffolds.md) for the full list: Leptos PWA, Rust Service,

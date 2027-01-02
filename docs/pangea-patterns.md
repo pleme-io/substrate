@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-03-20
+---
+
 # Pangea Infrastructure Patterns
 
 The definitive reference for typed Pangea infrastructure patterns.

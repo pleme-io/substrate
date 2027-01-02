@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-23
+---
+
 # AST generation over `format!()` — the deepest pattern
 
 > **Thesis.** The current 36-ecosystem caixa renderer uses

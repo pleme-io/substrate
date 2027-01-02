@@ -1,4 +1,41 @@
+---
+kind: reference
+lists: lib/*/
+checked: 2027-01-02
+---
+
+## The directories of `lib/`
+
+| Directory | Holds |
+|---|---|
+| [`build`](../lib/build) | builders, one directory for each language and package kind |
+| [`ci`](../lib/ci) | the catalogue of the reusable workflows, and the test of a blue service's release flow |
+| [`codegen`](../lib/codegen) | an SDK from an OpenAPI document, and the registry of sources |
+| [`devenv`](../lib/devenv) | devenv.sh module templates |
+| [`go`](../lib/go) | the old paths of files that moved to `lib/build/go`, and the patches of Go |
+| [`hm`](../lib/hm) | home-manager: services, secrets, MCP servers, sign-ins |
+| [`infra`](../lib/infra) | infrastructure as code: archetypes, policies, renderers |
+| [`iroha`](../lib/iroha) | one typed choice written once, and its projection onto NixOS, nix-darwin and home-manager |
+| [`kata`](../lib/kata) | the layer of a fleet: nodes, domains, sign-in names, `mkFleet`; its [README](../lib/kata/README.md) |
+| [`kube`](../lib/kube) | Kubernetes resources without YAML |
+| [`measure`](../lib/measure) | `aferir`: no reading without a calibration |
+| [`module-trio`](../lib/module-trio) | the concepts that one module declares for the three systems |
+| [`nix-builders`](../lib/nix-builders) | the remote builders: which are declared, and which is asked |
+| [`packages`](../lib/packages) | pinned packages that nixpkgs does not carry as we need them |
+| [`release`](../lib/release) | release recipes, and example caixas; its [README](../lib/release/example-caixas/README.md) |
+| [`scripting`](../lib/scripting) | a `.tlisp` source as a command |
+| [`security`](../lib/security) | the CVE gate and its mitigations, signing, patches of a vendored crate |
+| [`service`](../lib/service) | the life of a service: image, chart, migration, release |
+| [`swift`](../lib/swift) | the old paths of files that moved to `lib/build/swift` |
+| [`tests`](../lib/tests) | the tests of all of this, with their fixtures |
+| [`types`](../lib/types) | the types that every builder's input and output carry |
+| [`util`](../lib/util) | small helpers that several of the others use |
+| [`workspace`](../lib/workspace) | the generator of managed flakes; retired, kept so that the decision can be read |
+| [`zig`](../lib/zig) | the old paths of files that moved to `lib/build/zig` |
+
 ## Module Hierarchy
+
+The files of the directories that a caller names most.
 
 ```
 lib/

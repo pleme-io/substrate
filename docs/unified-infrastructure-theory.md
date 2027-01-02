@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-12
+---
+
 # Unified Infrastructure Theory
 
 ## Abstract

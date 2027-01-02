@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-07-24
+---
+
 # HARDENED-BASE-IMAGES — the default way every non-scratch OCI image is built
 
 **Rule.** Every pleme-io OCI image that isn't a genuinely static, scratch-base

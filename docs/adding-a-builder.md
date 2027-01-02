@@ -1,3 +1,11 @@
+---
+kind: howto
+lists: lib/build/*/
+watches: lib/types/assertions.nix, lib/build/blue/spec-check.nix
+checked: 2027-01-02
+seal: ea12826f9246
+---
+
 # Adding a New Builder
 
 Step-by-step guide for adding a new language or build pattern to substrate.
@@ -254,9 +262,10 @@ Expose from `default.nix` and `flake.nix`:
 
 ## 7. Update Documentation
 
-1. Add the builder to the module hierarchy in `CLAUDE.md`
-2. Add it to the dependency graph in `docs/architecture.md`
-3. Add an entry to the appropriate table in `CLAUDE.md` (Key Exports section)
+1. Add a new directory to [module-hierarchy](module-hierarchy.md) and to the list below; the
+   check `pages` is red until it is named
+2. Add it to the dependency graph in [architecture](architecture.md)
+3. Add a row to the right table of [exports](exports.md)
 4. If it is an infra pattern, update `docs/security.md` with required constraints
 
 ---
@@ -269,7 +278,7 @@ Verify the builder works by creating a minimal consumer flake:
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-    substrate.url = "path:/Users/luis.d/code/github/pleme-io/substrate";
+    substrate.url = "path:/path/to/substrate";
   };
 
   outputs = { nixpkgs, substrate, ... }: let
@@ -297,8 +306,7 @@ Run `nix build` to verify it evaluates and builds correctly.
 - [ ] Added devenv module (if applicable)
 - [ ] Added overlay (if applicable)
 - [ ] Added flake wrapper (if applicable)
-- [ ] Updated `CLAUDE.md` module hierarchy
-- [ ] Updated `docs/architecture.md`
+- [ ] Updated `docs/exports.md`, `docs/architecture.md` and, for a new directory, `docs/module-hierarchy.md`
 - [ ] Tested with a minimal consumer flake
 - [ ] Cross-reference rules respected (no cycles in import DAG)
 - [ ] **Type assertions added** — import `../../types/assertions.nix` and add `check.all [...]` validating all parameters (nonEmptyStr for names, architecture for arch, namedPorts for ports, etc.)
@@ -309,18 +317,35 @@ Run `nix build` to verify it evaluates and builds correctly.
 
 ## Existing Languages
 
-For reference, these language directories already exist under `lib/build/`:
+`lib/build/` holds one directory for each language or package kind. Read the nearest one
+before you write; the builders of each are in [exports](exports.md).
 
-| Directory | Builders |
-|-----------|----------|
-| `rust/` | overlay, library, service, service-flake, tool-release, tool-release-flake, devenv, crate2nix-builders, crate2nix-apps |
-| `go/` | overlay, tool, monorepo, monorepo-binary, library-check, docker, grpc-service, bootstrap, toolchain |
-| `zig/` | overlay, tool-release, tool-release-flake, bootstrap, deps, zls |
-| `swift/` | overlay, bootstrap, sdk-helpers |
-| `typescript/` | tool, library, library-flake |
-| `ruby/` | config, build, gem, gem-flake |
-| `python/` | project, project-flake, package, uv |
-| `dotnet/` | build |
-| `java/` | maven |
-| `wasm/` | build |
-| `web/` | build, docker, github-action |
+- [`ansible`](../lib/build/ansible)
+- [`blue`](../lib/build/blue)
+- [`bundler`](../lib/build/bundler)
+- [`darwin`](../lib/build/darwin)
+- [`docker`](../lib/build/docker)
+- [`dotnet`](../lib/build/dotnet)
+- [`estante`](../lib/build/estante)
+- [`go`](../lib/build/go)
+- [`gomod`](../lib/build/gomod)
+- [`helm`](../lib/build/helm)
+- [`java`](../lib/build/java)
+- [`nix`](../lib/build/nix)
+- [`nixos`](../lib/build/nixos)
+- [`npm`](../lib/build/npm)
+- [`oci`](../lib/build/oci)
+- [`pip`](../lib/build/pip)
+- [`poetry`](../lib/build/poetry)
+- [`python`](../lib/build/python)
+- [`ruby`](../lib/build/ruby)
+- [`rust`](../lib/build/rust)
+- [`scripting`](../lib/build/scripting)
+- [`shared`](../lib/build/shared)
+- [`swift`](../lib/build/swift)
+- [`tatara`](../lib/build/tatara)
+- [`tests`](../lib/build/tests)
+- [`typescript`](../lib/build/typescript)
+- [`wasm`](../lib/build/wasm)
+- [`web`](../lib/build/web)
+- [`zig`](../lib/build/zig)

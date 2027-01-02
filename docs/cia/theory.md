@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-04
+---
+
 # Composable Infrastructure Architecture (CIA)
 
 ## Version 1.0

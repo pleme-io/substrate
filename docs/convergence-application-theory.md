@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-12
+---
+
 # Convergence Application Theory
 
 How the pleme-io metaframework implements convergence computing from human

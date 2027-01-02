@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-22
+---
+
 # pleme-io · the 4 irreducible patterns
 
 > **Thesis.** Every typed primitive in the pleme-io substrate

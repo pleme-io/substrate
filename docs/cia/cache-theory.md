@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-08-18
+---
+
 # Nix Cache Optimization Theory
 
 ## Version 1.0 — Companion to CIA Theory v1.0

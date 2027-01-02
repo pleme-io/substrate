@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: lib/build/source-policy.nix, lib/util/checks-wired.nix, lib/util/claude-md-gate.nix, lib/util/pinned-flake.nix
+checked: 2027-01-02
+seal: fbfc7969dccd
+---
+
 # Evolving substrate
 
 How to change substrate without breaking the consumers that import it. Read this
@@ -74,6 +81,7 @@ single line. The tests are in `lib/build/tests/source-policy-test.nix`.
 
 | Gate | What it prevents | Where |
 |---|---|---|
+| `pages` | a page that says what the code no longer does: each page names the files it describes, and the gate is red when one of them changed after the day the page was checked | the header of each page, `docs/pages.baseline` |
 | `claude-md-size` | `CLAUDE.md` growing past 40,000. Claude Code does not load a larger file, so every rule in it goes unread. The gate measures bytes, which are never fewer than characters, so it can only err toward failing | `lib/util/claude-md-gate.nix` |
 | `checks-wired` | a flake check that no CI step builds, which stays green forever because nothing runs it | `lib/util/checks-wired.nix` |
 | workflow path filters | a check whose inputs change without CI running | `.github/workflows/nix-tests.yml` `paths:` |
@@ -148,7 +156,7 @@ These were found during the 2026-09 cleanup wave and have not been started:
 
 ## Known red
 
-`release / Build + push Nix image` for `sql-apply` has failed since 2026-08-26
-with GHCR `403: token does not match expected scopes`. The publishing token lacks
-`write:packages`. Fixing it is a credential change made through infrastructure
-code, not a change in this repo. Every other job is green.
+`sql-apply-image-release` failed from 2026-08-26 with GHCR `403: token does not match
+expected scopes`: the publishing token lacks `write:packages`. Its job is skipped since the
+switch `PLEME_CI` of 2026-12-06, so nobody knows today whether it still fails. Fixing it is a
+credential change made through infrastructure code, not a change in this repo.

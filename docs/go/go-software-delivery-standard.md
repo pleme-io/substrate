@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-03
+---
+
 # Go Software Delivery Standard (GSDS)
 
 > A single, coherent standard for how pleme-io authors, builds, documents,
@@ -88,8 +93,8 @@ relevant checks are green.
      and the [Extending / scaffolding](#extending--scaffolding) section.
   3. **Ship** (you are cutting a release): `VER`, `TEST`, `SEC`, the
      [Delivery FSM Type System](#delivery-fsm-type-system), the
-     [FSM status / observability](#fsm-status--observability) section, and the
-     standalone [`go-delivery-fsms.md`](./go-delivery-fsms.md).
+     [FSM status / observability](#fsm-status--observability) section, and a page of
+     its own for the typed spec, which is not written yet.
 
 ---
 
@@ -5609,7 +5614,7 @@ The four machines correspond to the four Go artifact kinds. Their identities are
 `FSM-MODULE-*`, `FSM-RELEASE-*`, `FSM-IMAGE-*`, `FSM-ACTION-*` (states are referred to
 by name within each machine). The full typed spec (per-case transition table incl.
 illegal-by-omission notes, gates with predicates, invariants, Rust + shigoto-go
-mirrors) lives in the standalone [`go-delivery-fsms.md`](./go-delivery-fsms.md);
+mirrors) is owed as a page of its own;
 this section is the in-standard summary.
 
 ### FSM status / observability
@@ -7531,7 +7536,7 @@ each dimension to one prefix. The mapping (source → canonical) is:
 
 All cross-references in this document and every entry in
 [`rules-registry.yaml`](./rules-registry.yaml) use the canonical IDs. The standalone
-typed FSM spec is [`go-delivery-fsms.md`](./go-delivery-fsms.md).
+typed FSM spec is owed: [Delivery FSM Type System](#delivery-fsm-type-system) is its summary.
 
 ---
 

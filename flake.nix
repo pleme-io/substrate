@@ -526,6 +526,13 @@ EOF2
               name = "substrate";
               file = ./CLAUDE.md;
             };
+          inherit
+            ((import ./lib/build/blue/spec-check.nix { }).checksFor {
+              inherit pkgs system;
+              src = self;
+            })
+            pages
+            ;
 
           # ── The lockfile path's test RUNNER (opt-in `tests.cargo`) ─────
           # `substrate.rust.<shape>` on the default lockfile path emitted

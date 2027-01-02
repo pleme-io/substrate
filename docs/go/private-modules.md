@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: lib/build/go/private-modules.nix
+checked: 2027-01-02
+seal: aabbf7da0dd8
+---
+
 # Private Go modules
 
 A Go repo that imports a private module builds like any other. The builder

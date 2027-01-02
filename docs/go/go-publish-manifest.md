@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-06
+---
+
 # Fleet OSS-Publish Manifest (tiered)
 
 Status: **PUBLISH-READY (staged)**. Re-tiered for the FULL current fleet on

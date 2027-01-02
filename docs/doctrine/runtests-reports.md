@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-09-29
+---
+
 ## ★★ `runTests` REPORTS, it does not throw — the eval-suite catalog exists because of that
 
 substrate's own eval tests come in three families, and the third one

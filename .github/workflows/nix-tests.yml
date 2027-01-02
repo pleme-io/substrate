@@ -67,6 +67,9 @@ on:
       - 'skills/**'
       - 'flake.nix'
       - 'CLAUDE.md'
+      - 'README.md'
+      - 'docs/**'
+      - 'examples/**'
       - 'tools/oci-push/**'
   pull_request:
     branches:
@@ -77,6 +80,9 @@ on:
       - 'skills/**'
       - 'flake.nix'
       - 'CLAUDE.md'
+      - 'README.md'
+      - 'docs/**'
+      - 'examples/**'
       - 'tools/oci-push/**'
   workflow_dispatch:
 
@@ -543,6 +549,9 @@ jobs:
 
       - name: checks.claude-md-size (CLAUDE.md stays under the 40,000-byte load limit)
         run: nix build --no-link -L '.#checks.x86_64-linux.claude-md-size'
+
+      - name: checks.pages (each page of docs/ agrees with the code it watches)
+        run: nix build --no-link -L '.#checks.x86_64-linux.pages'
 
       - name: checks.checks-wired-test (lib/util — the wiring gate's own suite)
         run: nix build --no-link -L '.#checks.x86_64-linux.checks-wired-test'

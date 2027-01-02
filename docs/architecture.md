@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-03-20
+---
+
 # Architecture
 
 ## Overview

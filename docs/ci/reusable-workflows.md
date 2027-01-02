@@ -1,6 +1,13 @@
+---
+kind: reference
+watches: .github/workflows/caixa-validate.yml
+checked: 2027-01-02
+seal: a66bb3f057ee
+---
+
 ## ★ Reusable CI workflows (`.github/workflows/caixa-*.yml`)
 
-These four reusable workflows ship from this repo. **Three repos call one,
+These four of the six `caixa-*` workflows here are for a caller that publishes or checks one caixa. **Three repos call one,
 out of 224 in the checkout that carry a `caixa.lisp` / `*.caixa.lisp`** —
 `mirante` and `programs` (`caixa-validate.yml`), `hello-rio`
 (`caixa-publish.yml`). All three match the caller shape below, at 17–25
@@ -37,27 +44,17 @@ jobs:
     permissions: { contents: write, packages: write }
 ```
 
-**`cse-lint repo --strict` is a hard gate in exactly one of these
-workflows.** `caixa-validate.yml:70` runs it bare, so a violation fails the
-job. `caixa-publish.yml:140` and `caixa-publish-tlisp.yml:84` end the same
-command in `|| echo "::warning::…"` — deliberately, each with a
-migration-window comment — so on the publish path a violation prints a
-warning and the build goes green. **A discarded verdict is not a gate**
-(★★ UNREPRESENTABILITY tier ⊥, "discarded" subclass): never read the step's
-presence in a publish log as enforcement.
+**`cse-lint repo --strict` is a hard gate in all three that run it.**
+`caixa-publish.yml` and `caixa-publish-tlisp.yml` fail on a violation since
+2026-07-28, before anything is pushed or tagged. `caixa-validate.yml` fails too,
+unless a caller sets its `strict` input to `false`. Until that day the two
+publish workflows threw the verdict away: the cheap path was strict and the
+path that pushes an image was not.
 
-Reach: `mirante` and `programs` hit the hard gate (`push: main` +
-`pull_request`); `hello-rio` hits the swallowed one (`push: main`). The only
-other `cse-lint` invocation in any workflow in the checkout is substrate's
-own `cse-audit.yml`, a separate `cse-lint audit` surface with no callers.
-
-So "enforces the 6 CSE invariants on every commit … structurally enforced"
-was wrong three ways: it reaches **3 repos of 224**, it is a hard gate in
-**2 of those 3**, and it fires on pushed commits and PRs rather than every
-commit. The six invariants it checks (claude-md-pointer, hand-roll,
-manifest-membership, module-trio-adoption, deployment-coverage,
-**caixa-naivete**) are the tool's, not this pipeline's guarantee —
-`caixa-validate.yml`'s own header names only four of them.
+`cse-lint repo` runs 12 of the 14 checks of its model. The other two,
+manifest-membership and deployment-coverage, need a view of the whole
+workspace. Its report prints `✓ 0` for them all the same, so never read that row
+as a pass. Reach is small: 3 repos of 224 on 2026-07-28.
 
 And a caller is not a run: **554 of 716 workflow-bearing pleme-io repos have
 Actions disabled at the repo level**, so every count above is an upper bound

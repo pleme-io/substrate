@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: lib/module-trio.nix, lib/hm/workload-class.nix, lib/iroha/core.nix
+checked: 2027-01-02
+seal: 55c8d42dfef2
+---
+
 # Migrating an app to substrate's `module-trio` macro
 
 > **★★★ CSE / Knowable Construction.** This guide is the canonical
@@ -22,10 +29,7 @@ The first three reference migrations:
 | hikki    | `ec91444`    | Enum-typed fields + custom daemon gate (`sync.enable`) |
 | shashin  | `4bf9f53`    | Bare-binary daemon + `processType = "Interactive"` via extraHmConfigFn |
 
-Bucket-E candidates pending (per the original migration audit):
-shirase, mamorigami, ayatsuri, alicerce, arnes, kura, hikyaku, kagi
-(if any not yet migrated). Each follows one of the three templates
-with minor adaptations.
+Each later migration follows one of the three, with small changes.
 
 ---
 
@@ -36,8 +40,7 @@ Bump the consumer's `flake.lock`:
 
 ```bash
 cd ~/code/github/pleme-io/<repo>
-NIX_CONFIG="access-tokens = github.com=$(cat ~/.config/github/drzln/token)" \
-  nix flake update substrate --refresh
+nix flake update substrate --refresh
 ```
 
 Substrate features used by the trio:
@@ -221,14 +224,12 @@ rm -rf module
 ### 6. Verify
 
 ```bash
-NIX_CONFIG="access-tokens = github.com=$(cat ~/.config/github/drzln/token)" \
-  nix eval .#homeManagerModules.default --apply 'm: builtins.typeOf m'
+nix eval .#homeManagerModules.default --apply 'm: builtins.typeOf m'
 # Should print: "lambda"
 
-NIX_CONFIG="access-tokens = github.com=$(cat ~/.config/github/drzln/token)" \
-  nix eval --impure --expr '
+nix eval --impure --expr '
     let
-      f = builtins.getFlake "git+file:///Users/drzzln/code/github/pleme-io/<repo>";
+      f = builtins.getFlake "git+file:///path/to/<repo>";
       pkgs = import <nixpkgs> { system = "aarch64-darwin"; };
       mod = f.homeManagerModules.default { lib = pkgs.lib; pkgs = pkgs; config = { home.homeDirectory = "/x"; }; };
     in builtins.attrNames (mod.options.<namespace>.<name> or {})
@@ -241,8 +242,7 @@ NIX_CONFIG="access-tokens = github.com=$(cat ~/.config/github/drzln/token)" \
 ```bash
 git add -A
 git commit -m "<repo>: migrate to substrate module-trio + shikumiTypedGroups"
-NIX_CONFIG="access-tokens = github.com=$(cat ~/.config/github/drzln/token)" \
-  git push origin main
+git push origin main
 ```
 
 ---

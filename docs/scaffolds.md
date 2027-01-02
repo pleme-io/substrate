@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-12
+---
+
 # Substrate Scaffolds
 
 Generate complete project structures from declarations. Each scaffold

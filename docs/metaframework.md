@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-12
+---
+
 # Pleme-io Metaframework
 
 The pleme-io application stack is a convergence computing metaframework:

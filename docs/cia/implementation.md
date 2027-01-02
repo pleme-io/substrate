@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # CIA v1.0 Implementation Plan
 
 ## Current State (Audit Summary)

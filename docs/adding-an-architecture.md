@@ -1,4 +1,15 @@
+---
+kind: howto
+checked: 2026-03-20
+standing: historical
+---
+
 # Adding an Architecture
+
+> **History. Do not follow these steps.** They name things that do not exist: the mixins
+> `Synthesizable`, `Composable`, `SecurityEnforced` and `InSpecMirrorable`, the matcher
+> `include_resource_of_type`, `to_inspec_profile`, and `mkWorkspaceConfig`. What works is in
+> [the skill pangea-infrastructure](../skills/pangea-infrastructure/SKILL.md).
 
 Lifecycle for creating and deploying a typed Pangea infrastructure architecture
 that composes typed resource functions, enforces security at the type level,
