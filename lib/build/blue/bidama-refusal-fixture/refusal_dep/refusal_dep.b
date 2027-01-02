@@ -4,6 +4,9 @@ refusal_dep: the positive control of mkCheckRefusalCheck, a bidama that builds; 
     one #=> 1
 """
 
+@doc """
+one: The number one.
+"""
 def one()
   1
 end

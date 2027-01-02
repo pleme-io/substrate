@@ -2,6 +2,9 @@
 weather: what people ask before they go out. Pages: docs/WEATHER.md
 """
 
+@doc """
+cases: One question about the weather.
+"""
 def cases()
   [
     {

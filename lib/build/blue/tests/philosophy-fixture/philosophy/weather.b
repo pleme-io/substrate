@@ -2,6 +2,9 @@
 weather: why the station looks up. Long form: README.md
 """
 
+@doc """
+beliefs: What the station holds to be true.
+"""
 def beliefs()
   [
     {
@@ -17,6 +20,9 @@ def beliefs()
   ]
 end
 
+@doc """
+words: The words of the station.
+"""
 def words()
   [
     {

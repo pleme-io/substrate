@@ -2,6 +2,9 @@
 weather: the station says tomorrow's rain. Where the design is: README.md
 """
 
+@doc """
+steps: The one step of this fixture.
+"""
 def steps()
   [
     {

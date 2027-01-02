@@ -21,6 +21,9 @@ test "the spec and the code agree"
   assert found == []
 end
 
+@doc """
+main: Compares the fixture with its spec, and exits by what it found.
+"""
 def main()
   parted = found
   write_stdout(unlines(verdict(parted, owed)))
