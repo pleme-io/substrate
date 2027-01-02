@@ -91,7 +91,7 @@
 (defworkflow nix-image-auto-release
   :file      "nix-image-auto-release.yml"
   :pattern   nix
-  :inputs    (release-app registry-host runner working-directory scan-before-push image-attr scan-image-ref scan-fail-on-severity scan-ignore-unfixed scan-ignore-file scan-vex-file scan-go-reachability boot-check-cmd boot-check-image-ref boot-check-env boot-check-still-running boot-check-expect-log vulnix-scan vulnix-scan-app vulnix-scan-advisory-only grype-scan grype-scan-app grype-scan-advisory-only extraSubstituters extraTrustedPublicKeys requireSigs superCacheSaveEndpoint sbom-attest sbom-attest-app cosign-sign cosign-sign-app cartorio-attest cartorio-subject cartorio-closure-info-attr token-source)
+  :inputs    (release-app registry-host runner working-directory scan-before-push image-attr scan-image-ref scan-fail-on-severity scan-ignore-unfixed scan-ignore-file scan-vex-file scan-go-reachability scan-fail-on-secrets scan-accepted-secrets boot-check-cmd boot-check-image-ref boot-check-env boot-check-still-running boot-check-expect-log vulnix-scan vulnix-scan-app vulnix-scan-advisory-only grype-scan grype-scan-app grype-scan-advisory-only extraSubstituters extraTrustedPublicKeys requireSigs superCacheSaveEndpoint sbom-attest sbom-attest-app cosign-sign cosign-sign-app cartorio-attest cartorio-subject cartorio-closure-info-attr token-source)
   :outputs   ()
   :secrets   (BOT_PAT GHCR_TOKEN ECR_TOKEN)
   :consumers 40)
@@ -123,7 +123,7 @@
 (defworkflow image-push
   :file      "image-push.yml"
   :pattern   container-image
-  :inputs    (genLockRegen allowPrivatePackage imageAttr tag autobumpArch registry imageName flakeRef additionalTags runner buildCores maxJobs extraSubstituters extraTrustedPublicKeys netrcFile requireSigs superCacheSaveEndpoint publish scanBeforePush scanFailOnSeverity scanIgnoreUnfixed scanIgnoreFile scanGoReachability token-source)
+  :inputs    (genLockRegen allowPrivatePackage imageAttr tag autobumpArch registry imageName flakeRef additionalTags runner buildCores maxJobs extraSubstituters extraTrustedPublicKeys netrcFile requireSigs superCacheSaveEndpoint publish scanBeforePush scanFailOnSeverity scanIgnoreUnfixed scanIgnoreFile scanGoReachability scanFailOnSecrets scanAcceptedSecrets token-source)
   :outputs   ()
   :secrets   (BOT_PAT GHCR_TOKEN ECR_TOKEN PUBLISH_APP_ID PUBLISH_APP_KEY)
   :consumers 36)

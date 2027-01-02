@@ -227,6 +227,14 @@ on:
         description: "Judge Go binaries' findings by symbol reachability: govulncheck in binary mode reads each flagged Go binary in the image, and a trivy match govulncheck reports as not affected (the vulnerable symbols are not linked) is dropped. Any govulncheck error fails the gate. Only consulted when scanBeforePush is true."
         type: boolean
         default: false
+      scanFailOnSecrets:
+        description: "A secret trivy finds in the image (a private key, a token) fails the scanBeforePush gate. False (default) = a warning in the log."
+        type: boolean
+        default: false
+      scanAcceptedSecrets:
+        description: "Secrets that are public on purpose, one per line as <end of the path>|<trivy rule> (pleme-io/actions/image-scan accepted-secrets). Empty (default) = none."
+        type: string
+        default: ""
       token-source:
         description: 'Where each job takes its GitHub token (pleme-io/actions/github-token): app (default) is the short-lived installation token the self-hosted runner host mints from the fleet App, absent on hosted runners, where GITHUB_TOKEN is presented instead; pat presents BOT_PAT; none presents nothing.'
         type: string
@@ -836,6 +844,8 @@ jobs:
           ignore-unfixed: ${{ inputs.scanIgnoreUnfixed }}
           ignore-file: ${{ inputs.scanIgnoreFile }}
           go-reachability: ${{ inputs.scanGoReachability }}
+          fail-on-secrets: ${{ inputs.scanFailOnSecrets }}
+          accepted-secrets: ${{ inputs.scanAcceptedSecrets }}
 
       # Token-resolution overlay: PAT > GHCR_TOKEN > GITHUB_TOKEN lives
       # ONCE in the registry-login action (client: docker → ~/.docker/config.json,
