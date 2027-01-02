@@ -17,6 +17,7 @@ let
   fragmentHelpers = import ./flake-fragment-helpers.nix { inherit lib; };
   nixosHelpers = import ./nixos-service-helpers.nix { inherit lib; };
   mcpHelpers = import ./mcp-helpers.nix { inherit lib; };
+  skillMap = import ./skill-map.nix { inherit lib; };
   userDefaultsHelpers = import ./user-defaults-helpers.nix { inherit lib; };
 
   inherit (testHelpers) mkTest runTests;
@@ -1219,5 +1220,32 @@ in runTests [
       && builtins.isString text && builtins.match ".*/bin/entry mcp.*" text != null
       && builtins.isString textBare && builtins.match ".*/bin/entry.*" textBare != null)
     "the one projector accepts CONTRACT DATA — an mcpServerOpts-shaped attrset missing every option default (enable absent = enabled, env/envFiles absent = empty) — so every registration surface resolves identically; the wrapper text itself is forced, not just its path")
+
+  (let
+    entries = skillMap.parseText { source = "r"; file = "f.yaml"; } ''
+      open:
+        description: d
+        repo: r
+      team-only:
+        repo: r
+        scopes: [team]
+      both:
+        scopes: [team, factory]
+        repo: other
+    '';
+    names = reader: skillMap.membersOf reader entries;
+  in mkTest "skill-map-scopes-pick-the-parts-of-a-reader"
+    (names { scopes = [ "team" ]; } == [ "open" "team-only" "both" ]
+      && names { scopes = [ "team" ]; only = true; } == [ "team-only" "both" ]
+      && names { scopes = [ "factory" "x" ]; only = true; } == [ "both" ]
+      && names { scopes = [ ]; only = true; } == [ ]
+      && skillMap.scopesIn entries == [ "team" "factory" ]
+      && map (e: e.repo) entries == [ "r" "r" "other" ])
+    "an entry without a scope is for every reader but one that takes only what names it")
+
+  (mkTest "skill-map-refuses-a-scope-list-it-cannot-read"
+    (!(builtins.tryEval (builtins.deepSeq
+      (skillMap.parseText { source = "r"; file = "f.yaml"; } "a:\n  scopes:\n    - team\n") true)).success)
+    "a list over several lines would read as no scope, which is for everyone")
 
 ]
